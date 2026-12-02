@@ -55,9 +55,11 @@ react {
 }
 
 /**
- * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
+ * Keep R8 code optimization, obfuscation and resource shrinking opt-in for release/latest builds.
+ * Re-enable with -PenableProguardInReleaseBuilds=true or in android/gradle.properties.
  */
-def enableProguardInReleaseBuilds = true
+def enableProguardInReleaseBuilds = providers.gradleProperty("enableProguardInReleaseBuilds")
+        .orElse("false").get().toBoolean()
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
