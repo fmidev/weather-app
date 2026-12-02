@@ -36,7 +36,7 @@ jest.mock('@react-navigation/native', () => ({
       chartSecondaryLine: '#f00',
       secondaryBorder: '#999',
       primaryText: '#111',
-      rain: Array.from({ length: 9 }, (_, level) => `rain-${level}`),
+      rain: Array.from({ length: 8 }, (_, level) => `rain-${level}`),
     },
   }),
 }));
@@ -625,9 +625,9 @@ test('uses each observation timestamp’s precipitation level for its rain bar',
     .map(([props]) => props)
     .filter((props) => typeof props.color === 'string' && props.color.startsWith('rain-'));
   expect(rainBars.map(({ x, color }) => ({ x, color }))).toEqual([
-    { x: -3, color: 'rain-6' },
+    { x: -3, color: 'rain-5' },
     { x: 7, color: 'rain-2' },
-    { x: 17, color: 'rain-8' },
+    { x: 17, color: 'rain-7' },
     { x: 27, color: 'rain-0' },
   ]);
   // The mock scale maps temperature zero to y=90, above the chart bottom (y=100).
