@@ -101,54 +101,15 @@ const LegacyInfo: React.FC = () => {
             </View>
             <View style={styles.rowWrapper}>
               <View style={[styles.row, styles.rainContainer]}>
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[1] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[2] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[3] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[4] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[5] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[6] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[7] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[8] },
-                  ]}
-                />
+                {Object.entries(colors.rain)
+                  .filter(([level, color]) => Number(level) > 0 && !!color)
+                  .map(([level, color]) => (
+                    <View
+                      key={level}
+                      testID={`rain-legend-block-${level}`}
+                      style={[styles.rainBlock, { backgroundColor: color }]}
+                    />
+                  ))}
               </View>
               <View style={styles.sheetTitle}>
                 <Text
@@ -435,7 +396,7 @@ const styles = StyleSheet.create({
     minWidth: 30,
   },
   rainBlock: {
-    flexGrow: 1,
+    flex: 1,
     height: 8,
     margin: 1,
   },

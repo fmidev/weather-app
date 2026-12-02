@@ -171,14 +171,7 @@ const WeatherInfoBottomSheet: React.FC<WeatherInfoBottomSheetProps> = ({
                   <View
                     style={[
                       styles.rainIntensityBlock,
-                      styles.withSmallMarginRight,
                       { backgroundColor: colors.rain[2] },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.rainIntensityBlock,
-                      { backgroundColor: colors.rain[3] },
                     ]}
                   />
                 </View>
@@ -194,9 +187,14 @@ const WeatherInfoBottomSheet: React.FC<WeatherInfoBottomSheetProps> = ({
                     style={[
                       styles.rainIntensityBlock,
                       styles.withSmallMarginRight,
-                      {
-                        backgroundColor: colors.rain[4],
-                      },
+                      { backgroundColor: colors.rain[3] },
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.rainIntensityBlock,
+                      styles.withSmallMarginRight,
+                      { backgroundColor: colors.rain[4] },
                     ]}
                   />
                   <View
@@ -225,15 +223,8 @@ const WeatherInfoBottomSheet: React.FC<WeatherInfoBottomSheetProps> = ({
                   />
                   <View
                     style={[
-                      styles.withSmallMarginRight,
                       styles.rainIntensityBlock,
                       { backgroundColor: colors.rain[7] },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.rainIntensityBlock,
-                      { backgroundColor: colors.rain[8] },
                     ]}
                   />
                 </View>
