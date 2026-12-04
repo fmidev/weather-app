@@ -307,9 +307,9 @@ const ForecastListColumn: React.FC<ForecastListColumnProps> = ({
             },
           ]}>
           <Text
-            maxFontSizeMultiplier={
-              hourlyForecastTimeFormat === 'HH:mm' ? 1 : undefined
-            }
+            {...(clockType === 24 && hourlyForecastTimeFormat === 'HH:mm'
+              ? { maxFontSizeMultiplier: 1 }
+              : {})}
             accessible={false}
             style={[styles.hourText, { color: colors.hourListText }]}>
             {time}

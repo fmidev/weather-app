@@ -4,6 +4,7 @@ import { StyleSheet, Text as NativeText, View } from 'react-native';
 import moment from 'moment-timezone';
 
 import ForecastListColumn from '../../src/components/weather/forecast/ForecastListColumn';
+import { MacContentSizeProvider } from '../../src/components/common/MacContentSizeContext';
 import * as constants from '../../src/store/forecast/constants';
 
 const mockConverter = jest.fn();
@@ -30,14 +31,6 @@ jest.mock('react-i18next', () => ({
       options?.value ? `${key}:${options.value}:${options.unit}` : key,
     i18n: { language: 'en' },
   }),
-}));
-
-jest.mock('@components/common/AppText', () => ({
-  __esModule: true,
-  default: ({ children, ...props }: any) => {
-    const { Text } = require('react-native');
-    return <Text {...props}>{children}</Text>;
-  },
 }));
 
 jest.mock('@assets/Icon', () => ({
@@ -163,23 +156,35 @@ describe('ForecastListColumn', () => {
       format: 'HH:mm' as const,
       clockType: 12 as const,
       expectedTime: '3 pm',
-      expectedFontSizeMultiplier: 1,
+      expectedFontSizeMultiplier: undefined,
     },
-  ])(
-    'renders $expectedTime for hourlyForecastTimeFormat=$format and clockType=$clockType',
-    ({ format, clockType, expectedTime, expectedFontSizeMultiplier }) => {
+  ].flatMap((testCase) =>
+    [false, true].map((isRunningOnMac) => ({ ...testCase, isRunningOnMac }))
+  ))(
+    'renders $expectedTime for hourlyForecastTimeFormat=$format, clockType=$clockType and isRunningOnMac=$isRunningOnMac',
+    ({
+      format,
+      clockType,
+      expectedTime,
+      expectedFontSizeMultiplier,
+      isRunningOnMac,
+    }) => {
       mockHourlyForecastTimeFormat = format;
 
       const view = render(
-        <ForecastListColumn
-          clockType={clockType}
-          data={{ epochtime: Date.UTC(2026, 0, 15, 15, 45) / 1000 } as any}
-          displayParams={[]}
-        />
+        <MacContentSizeProvider
+          isRunningOnMac={isRunningOnMac}
+          isPlatformDetectionComplete>
+          <ForecastListColumn
+            clockType={clockType}
+            data={{ epochtime: Date.UTC(2026, 0, 15, 15, 45) / 1000 } as any}
+            displayParams={[]}
+          />
+        </MacContentSizeProvider>
       );
 
       expect(view.getByText(expectedTime).props.maxFontSizeMultiplier).toBe(
-        expectedFontSizeMultiplier
+        expectedFontSizeMultiplier ?? (isRunningOnMac ? 4 : 2)
       );
       expect(view.getByA11yRole('text').props.accessibilityLabel).toBe(
         `forecast:at ${expectedTime}`
