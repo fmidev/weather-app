@@ -301,4 +301,56 @@ describe('TimeSlider', () => {
     expect(mockHapticTrigger).toHaveBeenCalled();
   });
 
+  it('wraps the animation to the start when iOS clamps the scroll offset', () => {
+    const store = createStore({
+      mock: {
+        activeOverlayId: 1,
+        sliderTime: 1710000000,
+        overlay: {
+          step: 60,
+          observation: { end: '2024-03-09T16:00:00Z' },
+        },
+        clockType: 24,
+        animationSpeed: 50,
+      },
+    });
+
+    const { UNSAFE_getByType: unsafeGetByType, getByA11yLabel } = render(
+      <Provider store={store as any}>
+        <TimeSlider />
+      </Provider>
+    );
+
+    const { width } = require('react-native').Dimensions.get('window');
+    const stepWidth = 4 * Math.round(width / 400) * 15;
+    const lastIndex = 2;
+    // iOS clamps scrollTo to the content end, a little past the last tick,
+    // and reports that offset through onMomentumScrollEnd.
+    const clampedX = lastIndex * stepWidth + 20;
+    const scrollView = unsafeGetByType(ScrollView);
+
+    act(() => {
+      fireEvent(scrollView, 'layout');
+      fireEvent(scrollView, 'scroll', {
+        nativeEvent: { contentOffset: { x: lastIndex * stepWidth } },
+      });
+    });
+    expect(mockUpdateSliderTime).toHaveBeenLastCalledWith(1710007200);
+
+    fireEvent.press(getByA11yLabel('Play'));
+    mockUpdateSliderTime.mockClear();
+
+    for (let i = 0; i < 40; i += 1) {
+      act(() => {
+        jest.advanceTimersByTime(50);
+      });
+      act(() => {
+        fireEvent(scrollView, 'momentumScrollEnd', {
+          nativeEvent: { contentOffset: { x: clampedX } },
+        });
+      });
+    }
+
+    expect(mockUpdateSliderTime).toHaveBeenCalledWith(1710000000);
+  });
 });

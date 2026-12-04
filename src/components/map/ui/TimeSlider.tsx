@@ -215,6 +215,13 @@ const TimeSlider: React.FC<TimeSliderProps> = ({
   };
 
   const handleMomentumScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    // iOS also fires this after the animation's own non-animated scrollTo,
+    // with the offset clamped to the content end. Feeding that back would keep
+    // the animation from ever reaching the wrap-around point.
+    if (isAnimating) {
+      return;
+    }
+
     const {
       contentOffset: { x },
     } = e.nativeEvent;
@@ -243,15 +250,14 @@ const TimeSlider: React.FC<TimeSliderProps> = ({
   const resolveAndSetCurrentIndex = useCallback(
     (x: number) => {
       const index = Math.floor(x / stepWidth);
-      if (index >= 0 && index <= sliderTimes.length) {
-        if (index === sliderTimes.length) {
-          setCurrentIndex(index - 1);
-          if (isAnimating) {
-            setScrollIndex(0);
-          }
-        } else {
-          setCurrentIndex(index);
+      if (index < 0 || sliderTimes.length === 0) return;
+      if (index >= sliderTimes.length) {
+        setCurrentIndex(sliderTimes.length - 1);
+        if (isAnimating) {
+          setScrollIndex(0);
         }
+      } else {
+        setCurrentIndex(index);
       }
     },
     [sliderTimes, isAnimating, stepWidth]
