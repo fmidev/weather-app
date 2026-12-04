@@ -77,6 +77,7 @@ const defaultConfig: ConfigType = {
   weather: {
     apiUrl: 'weatherApiUrl',
     forecast: {
+      hourlyForecastTimeFormat: 'HH',
       updateInterval: 5,
       timePeriod: 'data',
       data: [

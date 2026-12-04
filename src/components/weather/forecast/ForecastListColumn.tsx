@@ -45,6 +45,8 @@ const ForecastListColumn: React.FC<ForecastListColumnProps> = ({
   const locale = i18n.language;
   const decimalSeparator = locale === 'en' ? '.' : ',';
   const { colors, dark } = useTheme() as CustomTheme;
+  const hourlyForecastTimeFormat =
+    Config.get('weather').forecast.hourlyForecastTimeFormat;
   const activeParameters = Config.get('weather').forecast.data.flatMap(
     ({ parameters }) => parameters
   );
@@ -52,7 +54,7 @@ const ForecastListColumn: React.FC<ForecastListColumnProps> = ({
 
   const time = moment
     .unix(data.epochtime)
-    .format(clockType === 12 ? 'h a' : 'HH');
+    .format(clockType === 12 ? 'h a' : hourlyForecastTimeFormat || 'HH');
   const SmartSymbol = weatherSymbolGetter(
     (data.smartSymbol || 0).toString(),
     dark
@@ -305,6 +307,9 @@ const ForecastListColumn: React.FC<ForecastListColumnProps> = ({
             },
           ]}>
           <Text
+            maxFontSizeMultiplier={
+              hourlyForecastTimeFormat === 'HH:mm' ? 1 : undefined
+            }
             accessible={false}
             style={[styles.hourText, { color: colors.hourListText }]}>
             {time}
