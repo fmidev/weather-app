@@ -9,7 +9,11 @@ type Props = {
   testIDPrefix: string;
 };
 
-const HorizontalScrollFades: React.FC<Props> = ({ edges, testIDPrefix }) => {
+/**
+ * Gradient colors from the theme background to transparent, so scroll fades
+ * blend into the surface behind them in both light and dark themes.
+ */
+export const useScrollFadeColors = () => {
   const { colors, dark } = useTheme() as CustomTheme;
   const backgroundColor = processColor(colors.background);
   const backgroundRgb =
@@ -28,6 +32,12 @@ const HorizontalScrollFades: React.FC<Props> = ({ edges, testIDPrefix }) => {
         transparentBackground,
       ]
     : [colors.background, transparentBackground];
+
+  return { fadeColors, dark };
+};
+
+const HorizontalScrollFades: React.FC<Props> = ({ edges, testIDPrefix }) => {
+  const { fadeColors, dark } = useScrollFadeColors();
 
   return (
     <>
