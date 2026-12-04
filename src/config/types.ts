@@ -139,6 +139,8 @@ export interface MapLayer {
     hasTemperatureShort?: boolean;
     /** Include the long temperature product description. */
     hasTemperatureLong?: boolean;
+    /** Include the snow depth product description and legend. */
+    hasSnowDepth?: boolean;
   };
   /** Use WMS sources for WMS layers and TimeSeries sources for Timeseries layers. */
   sources: WMSSource[] | TimeseriesSource[];
