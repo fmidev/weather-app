@@ -677,6 +677,13 @@ export interface ConfigType {
         /** Forecast parameters requested from this producer. */
         parameters: (keyof ForecastParameters)[];
       }[];
+      /**
+       * Time format in hourly forecast list columns when using the 24-hour clock:
+       * 'HH' shows hours (e.g. '09'); 'HH:mm' includes minutes (e.g. '09:30').
+       * Falls back to 'HH' when unset. The 12-hour clock always uses 'h a' (e.g. '9 am').
+       * With the 24-hour clock, 'HH:mm' disables time text enlargement to fit the column.
+       */
+      hourlyForecastTimeFormat?: 'HH:mm' | 'HH';
       /** Parameters initially displayed before the user customizes the selection. */
       defaultParameters: DisplayParameters[];
       /** Hide day length from forecast parameter selection, rows and related information. */

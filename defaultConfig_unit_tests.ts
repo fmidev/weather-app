@@ -279,6 +279,7 @@ const defaultConfig: ConfigType = {
     backgroundImagesEnabled: true,
     useCardinalsForWindDirection: false,
     forecast: {
+      hourlyForecastTimeFormat: 'HH',
       updateInterval: 15,
       timePeriod: 'data',
       data: [

@@ -4,12 +4,14 @@ import { StyleSheet, Text as NativeText, View } from 'react-native';
 import moment from 'moment-timezone';
 
 import ForecastListColumn from '../../src/components/weather/forecast/ForecastListColumn';
+import { MacContentSizeProvider } from '../../src/components/common/MacContentSizeContext';
 import * as constants from '../../src/store/forecast/constants';
 
 const mockConverter = jest.fn();
 const mockToPrecision = jest.fn();
 const mockGetForecastParameterUnitTranslationKey = jest.fn();
 const mockGetWindDirection = jest.fn();
+let mockHourlyForecastTimeFormat: 'HH' | 'HH:mm' | undefined;
 
 jest.mock('@react-navigation/native', () => ({
   useTheme: () => ({
@@ -29,14 +31,6 @@ jest.mock('react-i18next', () => ({
       options?.value ? `${key}:${options.value}:${options.unit}` : key,
     i18n: { language: 'en' },
   }),
-}));
-
-jest.mock('@components/common/AppText', () => ({
-  __esModule: true,
-  default: ({ children, ...props }: any) => {
-    const { Text } = require('react-native');
-    return <Text {...props}>{children}</Text>;
-  },
 }));
 
 jest.mock('@assets/Icon', () => ({
@@ -62,6 +56,7 @@ jest.mock('@config', () => ({
       if (key === 'weather') {
         return {
           forecast: {
+            hourlyForecastTimeFormat: mockHourlyForecastTimeFormat,
             data: [
               {
                 parameters: ['windDirection', 'windSpeedMS'],
@@ -106,6 +101,7 @@ jest.mock('@utils/number', () => ({
 describe('ForecastListColumn', () => {
   beforeEach(() => {
     moment.tz.setDefault('UTC');
+    mockHourlyForecastTimeFormat = undefined;
     mockConverter.mockReset();
     mockToPrecision.mockReset();
     mockGetForecastParameterUnitTranslationKey.mockReset();
@@ -124,6 +120,135 @@ describe('ForecastListColumn', () => {
   afterEach(() => {
     moment.tz.setDefault();
   });
+
+  it.each([
+    {
+      format: undefined,
+      clockType: 24 as const,
+      expectedTime: '15',
+      expectedFontSizeMultiplier: undefined,
+    },
+    {
+      format: 'HH' as const,
+      clockType: 24 as const,
+      expectedTime: '15',
+      expectedFontSizeMultiplier: undefined,
+    },
+    {
+      format: 'HH:mm' as const,
+      clockType: 24 as const,
+      expectedTime: '15:45',
+      expectedFontSizeMultiplier: 1,
+    },
+    {
+      format: undefined,
+      clockType: 12 as const,
+      expectedTime: '3 pm',
+      expectedFontSizeMultiplier: undefined,
+    },
+    {
+      format: 'HH' as const,
+      clockType: 12 as const,
+      expectedTime: '3 pm',
+      expectedFontSizeMultiplier: undefined,
+    },
+    {
+      format: 'HH:mm' as const,
+      clockType: 12 as const,
+      expectedTime: '3 pm',
+      expectedFontSizeMultiplier: undefined,
+    },
+  ].flatMap((testCase) =>
+    [false, true].map((isRunningOnMac) => ({ ...testCase, isRunningOnMac }))
+  ))(
+    'renders $expectedTime for hourlyForecastTimeFormat=$format, clockType=$clockType and isRunningOnMac=$isRunningOnMac',
+    ({
+      format,
+      clockType,
+      expectedTime,
+      expectedFontSizeMultiplier,
+      isRunningOnMac,
+    }) => {
+      mockHourlyForecastTimeFormat = format;
+
+      const view = render(
+        <MacContentSizeProvider
+          isRunningOnMac={isRunningOnMac}
+          isPlatformDetectionComplete>
+          <ForecastListColumn
+            clockType={clockType}
+            data={{ epochtime: Date.UTC(2026, 0, 15, 15, 45) / 1000 } as any}
+            displayParams={[]}
+          />
+        </MacContentSizeProvider>
+      );
+
+      expect(view.getByText(expectedTime).props.maxFontSizeMultiplier).toBe(
+        expectedFontSizeMultiplier ?? (isRunningOnMac ? 4 : 2)
+      );
+      expect(view.getByA11yRole('text').props.accessibilityLabel).toBe(
+        `forecast:at ${expectedTime}`
+      );
+    }
+  );
+
+  describe.each([
+    [undefined, 24],
+    ['HH', 24],
+    ['HH:mm', 24],
+    [undefined, 12],
+    ['HH', 12],
+    ['HH:mm', 12],
+  ] as const)(
+    'day-change separator with hourlyForecastTimeFormat=%s and clockType=%s',
+    (format, clockType) => {
+      it.each([
+        {
+          time: '2026-01-15T00:00:00+02:00',
+          compact: false,
+          hasSeparator: true,
+        },
+        {
+          time: '2026-01-15T00:30:00+02:00',
+          compact: false,
+          hasSeparator: false,
+        },
+        {
+          time: '2026-01-15T12:00:00+02:00',
+          compact: false,
+          hasSeparator: false,
+        },
+        {
+          time: '2026-01-15T00:00:00+02:00',
+          compact: true,
+          hasSeparator: false,
+        },
+      ])(
+        'sets separator=$hasSeparator at $time with compact=$compact',
+        ({ time, compact, hasSeparator }) => {
+          moment.tz.setDefault('Europe/Helsinki');
+          mockHourlyForecastTimeFormat = format;
+
+          const view = render(
+            <ForecastListColumn
+              clockType={clockType}
+              compact={compact}
+              data={{ epochtime: new Date(time).getTime() / 1000 } as any}
+              displayParams={[]}
+            />
+          );
+
+          const style = StyleSheet.flatten(
+            view.getByA11yRole('text').props.style
+          );
+          expect(style.borderLeftWidth ?? 0).toBe(hasSeparator ? 1 : 0);
+          expect(style.borderLeftColor).toBe(
+            hasSeparator ? '#999999' : undefined
+          );
+        }
+      );
+    }
+  );
 
   it('renders forecast values, symbol and accessibility labels', () => {
     const data = {
