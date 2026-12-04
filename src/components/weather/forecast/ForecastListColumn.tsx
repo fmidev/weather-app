@@ -52,9 +52,11 @@ const ForecastListColumn: React.FC<ForecastListColumnProps> = ({
   );
   const defaultUnits = Config.get('settings').units;
 
-  const time = moment
-    .unix(data.epochtime)
-    .format(clockType === 12 ? 'h a' : hourlyForecastTimeFormat || 'HH');
+  const timestamp = moment.unix(data.epochtime);
+  const time = timestamp.format(
+    clockType === 12 ? 'h a' : hourlyForecastTimeFormat || 'HH'
+  );
+  const isMidnight = timestamp.hour() === 0 && timestamp.minute() === 0;
   const SmartSymbol = weatherSymbolGetter(
     (data.smartSymbol || 0).toString(),
     dark
@@ -280,7 +282,7 @@ const ForecastListColumn: React.FC<ForecastListColumnProps> = ({
       key={data.epochtime}
       style={[
         compact ? styles.compactHourColumn : styles.hourColumn,
-        ...(!compact && (time === '00' || time === '12 am')
+        ...(!compact && isMidnight
           ? [
               styles.dayChangeBorder,
               {

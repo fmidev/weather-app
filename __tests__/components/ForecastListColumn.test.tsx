@@ -192,6 +192,64 @@ describe('ForecastListColumn', () => {
     }
   );
 
+  describe.each([
+    [undefined, 24],
+    ['HH', 24],
+    ['HH:mm', 24],
+    [undefined, 12],
+    ['HH', 12],
+    ['HH:mm', 12],
+  ] as const)(
+    'day-change separator with hourlyForecastTimeFormat=%s and clockType=%s',
+    (format, clockType) => {
+      it.each([
+        {
+          time: '2026-01-15T00:00:00+02:00',
+          compact: false,
+          hasSeparator: true,
+        },
+        {
+          time: '2026-01-15T00:30:00+02:00',
+          compact: false,
+          hasSeparator: false,
+        },
+        {
+          time: '2026-01-15T12:00:00+02:00',
+          compact: false,
+          hasSeparator: false,
+        },
+        {
+          time: '2026-01-15T00:00:00+02:00',
+          compact: true,
+          hasSeparator: false,
+        },
+      ])(
+        'sets separator=$hasSeparator at $time with compact=$compact',
+        ({ time, compact, hasSeparator }) => {
+          moment.tz.setDefault('Europe/Helsinki');
+          mockHourlyForecastTimeFormat = format;
+
+          const view = render(
+            <ForecastListColumn
+              clockType={clockType}
+              compact={compact}
+              data={{ epochtime: new Date(time).getTime() / 1000 } as any}
+              displayParams={[]}
+            />
+          );
+
+          const style = StyleSheet.flatten(
+            view.getByA11yRole('text').props.style
+          );
+          expect(style.borderLeftWidth ?? 0).toBe(hasSeparator ? 1 : 0);
+          expect(style.borderLeftColor).toBe(
+            hasSeparator ? '#999999' : undefined
+          );
+        }
+      );
+    }
+  );
+
   it('renders forecast values, symbol and accessibility labels', () => {
     const data = {
       epochtime: 2000000000,
