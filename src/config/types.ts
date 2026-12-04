@@ -683,7 +683,7 @@ export interface ConfigType {
        * Falls back to 'HH' when unset. The 12-hour clock always uses 'h a' (e.g. '9 am').
        * With the 24-hour clock, 'HH:mm' disables time text enlargement to fit the column.
        */
-      hourlyForecastTimeFormat: 'HH:mm' | 'HH';
+      hourlyForecastTimeFormat?: 'HH:mm' | 'HH';
       /** Parameters initially displayed before the user customizes the selection. */
       defaultParameters: DisplayParameters[];
       /** Hide day length from forecast parameter selection, rows and related information. */
