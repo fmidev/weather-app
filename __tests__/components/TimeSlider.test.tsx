@@ -41,6 +41,9 @@ jest.mock('@utils/map', () => ({
   getSliderMinUnix: (...args: any[]) => mockGetSliderMinUnix(...args),
   getSliderMaxUnix: (...args: any[]) => mockGetSliderMaxUnix(...args),
   getSliderStepSeconds: (...args: any[]) => mockGetSliderStepSeconds(...args),
+  getSliderStepOffsetSeconds: () => 0,
+  floorToSliderStep: (unix: number, step: number, offset = 0) =>
+    Math.floor((unix - offset) / step) * step + offset,
 }));
 
 jest.mock('@utils/matomo', () => ({
@@ -297,4 +300,5 @@ describe('TimeSlider', () => {
     });
     expect(mockHapticTrigger).toHaveBeenCalled();
   });
+
 });

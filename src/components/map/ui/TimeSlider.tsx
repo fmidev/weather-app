@@ -40,8 +40,10 @@ import {
 import { updateSliderTime as updateSliderTimeAction } from '@store/map/actions';
 
 import {
+  floorToSliderStep,
   getSliderMaxUnix,
   getSliderMinUnix,
+  getSliderStepOffsetSeconds,
   getSliderStepSeconds,
 } from '@utils/map';
 
@@ -115,21 +117,26 @@ const TimeSlider: React.FC<TimeSliderProps> = ({
   const currentSliderTime = sliderMoment.formatDateTime('weekdayAbbreviation', locale)
       + ' ' + sliderMoment.formatDateTime('time', locale, clockType);
 
-  const { sliderStep, sliderTimes } = useMemo(() => {
+  const { sliderStep, sliderStepOffset, sliderTimes } = useMemo(() => {
     const minUnix = getSliderMinUnix(activeOverlayId, overlay);
     const maxUnix = getSliderMaxUnix(activeOverlayId, overlay);
     const step = getSliderStepSeconds(overlay?.step || 60);
+    const offset = getSliderStepOffsetSeconds(step, overlay);
 
     let times: number[] = [];
     if (maxUnix && minUnix) {
-      let curr = Math.floor(minUnix / step) * step;
+      let curr = floorToSliderStep(minUnix, step, offset);
       while (curr <= maxUnix) {
         times = times.concat(curr);
         curr += step;
       }
     }
 
-    return { sliderStep: step, sliderTimes: times.length > 1 ? times : [] };
+    return {
+      sliderStep: step,
+      sliderStepOffset: offset,
+      sliderTimes: times.length > 1 ? times : [],
+    };
   }, [activeOverlayId, overlay]);
 
   const stepWidth =
@@ -191,7 +198,11 @@ const TimeSlider: React.FC<TimeSliderProps> = ({
 
   const onLayout = () => {
     const now = moment().format('X');
-    const roundedNow = Math.floor(Number(now) / sliderStep) * sliderStep;
+    const roundedNow = floorToSliderStep(
+      Number(now),
+      sliderStep,
+      sliderStepOffset
+    );
     const i = sliderTimes.indexOf(roundedNow);
     if (i > 0 && sliderRef.current) {
       sliderRef.current.scrollTo({
@@ -352,6 +363,7 @@ const TimeSlider: React.FC<TimeSliderProps> = ({
                   isLast={index === sliderTimes.length - 1}
                   isObservation={item <= observationEndUnix}
                   clockType={clockType}
+                  locale={locale}
                 />
               ))}
             </ScrollView>
