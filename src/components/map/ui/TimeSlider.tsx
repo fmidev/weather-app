@@ -198,10 +198,9 @@ const TimeSlider: React.FC<TimeSliderProps> = ({
 
   const onLayout = () => {
     const now = moment().format('X');
-    const roundedNow = floorToSliderStep(
-      Number(now),
-      sliderStep,
-      sliderStepOffset
+    const roundedNow = Math.min(
+      floorToSliderStep(Number(now), sliderStep, sliderStepOffset),
+      sliderTimes[sliderTimes.length - 1] ?? Number(now)
     );
     const i = sliderTimes.indexOf(roundedNow);
     if (i > 0 && sliderRef.current) {
