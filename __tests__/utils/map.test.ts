@@ -13,7 +13,12 @@ jest.mock('@maplibre/maplibre-react-native', () => ({
 }));
 
 import {
+  floorToSliderStep,
   getBoundingBox,
+  getSliderMaxUnix,
+  getSliderMinUnix,
+  getSliderStepOffsetSeconds,
+  getSliderStepSeconds,
   getTimeseriesData,
   getWMSLayerUrlsAndBounds,
   isPointInsideBoundingBox,
@@ -345,5 +350,116 @@ describe('map helper functions', () => {
     expect(
       isPointInsideBoundingBox({ latitude: 60.1699, longitude: 26 }, bbox)
     ).toBe(false);
+  });
+
+  describe('slider time steps', () => {
+    const DAY = 24 * 60 * 60;
+    const unix = (iso: string) => Date.parse(iso) / 1000;
+
+    const dailyOverlay = {
+      type: 'WMS',
+      step: 24 * 60,
+      observation: {
+        url: 'https://example.com/wms',
+        start: '2026-11-24T06:00:00Z',
+        end: '2026-12-03T06:00:00Z',
+        styles: '',
+      },
+    } as any;
+
+    const mockLayers = (times: Record<string, number>) =>
+      jest
+        .spyOn(Config, 'get')
+        .mockReturnValue({ layers: [{ id: 9, type: 'WMS', times }] } as any);
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-12-04T07:30:00Z'));
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('supports a 24 hour step in addition to the existing steps', () => {
+      expect(getSliderStepSeconds(5)).toBe(5 * 60);
+      expect(getSliderStepSeconds(15)).toBe(15 * 60);
+      expect(getSliderStepSeconds(30)).toBe(30 * 60);
+      expect(getSliderStepSeconds(60)).toBe(60 * 60);
+      expect(getSliderStepSeconds(180)).toBe(180 * 60);
+      expect(getSliderStepSeconds(24 * 60)).toBe(DAY);
+      expect(getSliderStepSeconds(45)).toBe(15 * 60);
+    });
+
+    it('aligns daily steps to the data time of the layer', () => {
+      expect(getSliderStepOffsetSeconds(DAY, dailyOverlay)).toBe(6 * 3600);
+      expect(
+        floorToSliderStep(unix('2026-12-04T05:59:00Z'), DAY, 6 * 3600)
+      ).toBe(unix('2026-12-03T06:00:00Z'));
+    });
+
+    it('keeps sub-day steps aligned to the epoch grid', () => {
+      expect(getSliderStepOffsetSeconds(3600, dailyOverlay)).toBe(0);
+      expect(getSliderStepOffsetSeconds(DAY, undefined)).toBe(0);
+    });
+
+    it('builds a 7 day observation range ending at the latest 06 UTC', () => {
+      mockLayers({ timeStep: 24 * 60, observation: 7 });
+
+      expect(getSliderMinUnix(9, dailyOverlay)).toBe(
+        unix('2026-11-27T06:00:00Z')
+      );
+      expect(getSliderMaxUnix(9, dailyOverlay)).toBe(
+        unix('2026-12-03T06:00:00Z')
+      );
+    });
+
+    it('keeps daily steps at 06 UTC across daylight saving changes', () => {
+      mockLayers({ timeStep: 24 * 60, observation: 7 });
+      const offset = 6 * 3600;
+
+      // Spring forward (EET -> EEST, 2027-03-28) and fall back
+      // (EEST -> EET, 2026-10-25): every step is exactly 24 h in UTC.
+      [
+        ['2027-03-25T06:00:00Z', '2027-03-31T06:00:00Z'],
+        ['2026-10-22T06:00:00Z', '2026-10-28T06:00:00Z'],
+      ].forEach(([start, end]) => {
+        jest.setSystemTime(new Date(Date.parse(end) + 90 * 60 * 1000));
+        const overlay = {
+          ...dailyOverlay,
+          observation: { ...dailyOverlay.observation, start, end },
+        };
+        const min = getSliderMinUnix(9, overlay);
+        const max = getSliderMaxUnix(9, overlay);
+
+        expect(min).toBe(unix(start));
+        expect(max).toBe(unix(end));
+        for (let t = min; t <= max; t += DAY) {
+          expect(new Date(t * 1000).getUTCHours()).toBe(6);
+          expect(floorToSliderStep(t, DAY, offset)).toBe(t);
+        }
+      });
+    });
+
+    it('aligns daily forecast steps to the first forecast time', () => {
+      mockLayers({ timeStep: 24 * 60, forecast: 3 });
+      const forecastOverlay = {
+        type: 'WMS',
+        step: 24 * 60,
+        forecast: {
+          url: 'https://example.com/wms',
+          start: '2026-12-04T06:00:00Z',
+          end: '2026-12-10T06:00:00Z',
+          styles: '',
+        },
+      } as any;
+
+      expect(getSliderMinUnix(9, forecastOverlay)).toBe(
+        unix('2026-12-05T06:00:00Z')
+      );
+      expect(getSliderMaxUnix(9, forecastOverlay)).toBe(
+        unix('2026-12-07T06:00:00Z')
+      );
+    });
   });
 });

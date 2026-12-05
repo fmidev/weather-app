@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { render } from '@testing-library/react-native';
 
 import LegacyLayerInfo from '../../src/components/map/ui/LegacyLayerInfo';
@@ -48,7 +48,8 @@ jest.mock('@react-navigation/native', () => ({
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, options?: { value?: number }) =>
+      options?.value !== undefined ? `${key}:${options.value}` : key,
   }),
 }));
 
@@ -124,6 +125,37 @@ describe('LegacyLayerInfo', () => {
         name: 'wind-arrow-0',
       })
     );
+  });
+
+  it('renders the snow depth legend with a value range for each color', () => {
+    mockSelectActiveOverlay.mockReturnValue(9);
+    mockConfigGet.mockImplementation((key: string) =>
+      key === 'map'
+        ? { layers: [{ id: 9, type: 'WMS', legend: { hasSnowDepth: true } }] }
+        : {}
+    );
+
+    const { getByTestId, getByText, queryByText } = render(<LegacyLayerInfo />);
+
+    expect(getByText('infoBottomSheet.snowDepth.layerInfo')).toBeTruthy();
+    expect(getByText('infoBottomSheet.snowDepth.title')).toBeTruthy();
+    expect(getByText('infoBottomSheet.snowDepth.description')).toBeTruthy();
+    const expected: [number, string, string][] = [
+      [1, '#D9CCFF', '1–10 cm'],
+      [10, '#B9AAE1', '10–25 cm'],
+      [25, '#9988C3', '25–50 cm'],
+      [50, '#7A66A6', '50–75 cm'],
+      [75, '#5A4488', '75–100 cm'],
+      [100, '#3A226A', '100–125 cm'],
+      [125, '#1B004D', 'infoBottomSheet.snowDepth.over:125'],
+    ];
+    expected.forEach(([min, color, label]) => {
+      const row = getByTestId(`snow-depth-legend-${min}`);
+      const swatch = row.findAllByType(View)[0];
+      expect(StyleSheet.flatten(swatch.props.style).backgroundColor).toBe(color);
+      expect(getByText(label)).toBeTruthy();
+    });
+    expect(queryByText('infoBottomSheet.temperature.title')).toBeNull();
   });
 
   it('renders timeseries info note when active overlay is 7 and timeseries is enabled', () => {
