@@ -49,13 +49,6 @@
 				<key>NSExceptionAllowsInsecureHTTPLoads</key>
 				<true/>
 			</dict>
-			<key>rhel8.dev.fmi.fi</key>
-			<dict>
-				<key>NSExceptionAllowsInsecureHTTPLoads</key>
-				<true/>
-				<key>NSIncludesSubdomains</key>
-				<true/>
-			</dict>
 			<key>smartmet-demo.fmi.fi</key>
 			<dict>
 				<key>NSExceptionAllowsInsecureHTTPLoads</key>
