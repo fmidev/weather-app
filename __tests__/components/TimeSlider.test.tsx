@@ -18,6 +18,7 @@ const mockUpdateSliderTime = jest.fn((time: number) => ({
 const mockGetSliderMinUnix = jest.fn();
 const mockGetSliderMaxUnix = jest.fn();
 const mockGetSliderStepSeconds = jest.fn();
+const mockGetSliderStepOffsetSeconds = jest.fn();
 const mockTrackMatomoEvent = jest.fn();
 const mockHapticTrigger = jest.fn();
 const mockUseIsFocused = jest.fn();
@@ -41,6 +42,10 @@ jest.mock('@utils/map', () => ({
   getSliderMinUnix: (...args: any[]) => mockGetSliderMinUnix(...args),
   getSliderMaxUnix: (...args: any[]) => mockGetSliderMaxUnix(...args),
   getSliderStepSeconds: (...args: any[]) => mockGetSliderStepSeconds(...args),
+  getSliderStepOffsetSeconds: (...args: any[]) =>
+    mockGetSliderStepOffsetSeconds(...args),
+  floorToSliderStep: (unix: number, step: number, offset = 0) =>
+    Math.floor((unix - offset) / step) * step + offset,
 }));
 
 jest.mock('@utils/matomo', () => ({
@@ -127,6 +132,7 @@ describe('TimeSlider', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    jest.setSystemTime(new Date(1710000000 * 1000));
     jest.clearAllMocks();
     removeAppStateSubscription = jest.fn();
     appStateChangeHandler = undefined;
@@ -140,6 +146,7 @@ describe('TimeSlider', () => {
     mockGetSliderMinUnix.mockReturnValue(1710000000);
     mockGetSliderMaxUnix.mockReturnValue(1710007200);
     mockGetSliderStepSeconds.mockReturnValue(3600);
+    mockGetSliderStepOffsetSeconds.mockReturnValue(0);
   });
 
   afterEach(() => {
@@ -264,7 +271,7 @@ describe('TimeSlider', () => {
     expect(getByA11yLabel('Play')).toBeTruthy();
   });
 
-  it('dispatches initial slider time selection and triggers haptics after layout', () => {
+  it('selects the first tick when it matches the current time and triggers haptics after layout', () => {
     const store = createStore({
       mock: {
         activeOverlayId: 1,
@@ -296,5 +303,127 @@ describe('TimeSlider', () => {
       payload: 1710000000,
     });
     expect(mockHapticTrigger).toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      scenario: 'selects the latest daily observation when today is unavailable',
+      start: '2026-11-27T06:00:00Z',
+      end: '2026-12-03T06:00:00Z',
+      now: '2026-12-04T07:30:00Z',
+      step: 24 * 60,
+      offset: 6 * 3600,
+      expectedIndex: 6,
+    },
+    {
+      scenario: 'selects the latest hourly observation when observations are delayed',
+      start: '2026-12-04T03:00:00Z',
+      end: '2026-12-04T05:00:00Z',
+      now: '2026-12-04T07:30:00Z',
+      step: 60,
+      offset: 0,
+      expectedIndex: 2,
+    },
+    {
+      scenario: 'selects the rounded current time when later ticks are available',
+      start: '2026-12-04T06:00:00Z',
+      end: '2026-12-04T08:00:00Z',
+      now: '2026-12-04T07:30:00Z',
+      step: 60,
+      offset: 0,
+      expectedIndex: 1,
+    },
+  ])('$scenario', ({ start, end, now, step, offset, expectedIndex }) => {
+    jest.setSystemTime(new Date(now));
+    mockGetSliderMinUnix.mockReturnValue(Date.parse(start) / 1000);
+    mockGetSliderMaxUnix.mockReturnValue(Date.parse(end) / 1000);
+    mockGetSliderStepSeconds.mockReturnValue(step * 60);
+    mockGetSliderStepOffsetSeconds.mockReturnValue(offset);
+    const scrollTo = jest
+      .spyOn(ScrollView.prototype, 'scrollTo')
+      .mockImplementation(() => {});
+    const store = createStore({
+      mock: {
+        activeOverlayId: 1,
+        sliderTime: 0,
+        overlay: { step, observation: { start, end } },
+        clockType: 24,
+        animationSpeed: 50,
+      },
+    });
+    const { UNSAFE_getByType: unsafeGetByType } = render(
+      <Provider store={store as any}>
+        <TimeSlider />
+      </Provider>
+    );
+    const scrollView = unsafeGetByType(ScrollView);
+    const { width } = require('react-native').Dimensions.get('window');
+    const x = expectedIndex * 4 * Math.round(width / 400) * 15;
+
+    fireEvent(scrollView, 'layout');
+
+    expect(scrollTo).toHaveBeenCalledWith({ x, animated: false });
+    // Native scrolling reports the new position through onScroll.
+    fireEvent(scrollView, 'scroll', {
+      nativeEvent: { contentOffset: { x } },
+    });
+
+    expect(store.dispatch).toHaveBeenLastCalledWith({
+      type: 'MAP/UPDATE_SLIDER_TIME',
+      payload: Date.parse(start) / 1000 + expectedIndex * step * 60,
+    });
+  });
+
+  it('wraps the animation to the start when iOS clamps the scroll offset', () => {
+    const store = createStore({
+      mock: {
+        activeOverlayId: 1,
+        sliderTime: 1710000000,
+        overlay: {
+          step: 60,
+          observation: { end: '2024-03-09T16:00:00Z' },
+        },
+        clockType: 24,
+        animationSpeed: 50,
+      },
+    });
+
+    const { UNSAFE_getByType: unsafeGetByType, getByA11yLabel } = render(
+      <Provider store={store as any}>
+        <TimeSlider />
+      </Provider>
+    );
+
+    const { width } = require('react-native').Dimensions.get('window');
+    const stepWidth = 4 * Math.round(width / 400) * 15;
+    const lastIndex = 2;
+    // iOS clamps scrollTo to the content end, a little past the last tick,
+    // and reports that offset through onMomentumScrollEnd.
+    const clampedX = lastIndex * stepWidth + 20;
+    const scrollView = unsafeGetByType(ScrollView);
+
+    act(() => {
+      fireEvent(scrollView, 'layout');
+      fireEvent(scrollView, 'scroll', {
+        nativeEvent: { contentOffset: { x: lastIndex * stepWidth } },
+      });
+    });
+    expect(mockUpdateSliderTime).toHaveBeenLastCalledWith(1710007200);
+
+    fireEvent.press(getByA11yLabel('Play'));
+    mockUpdateSliderTime.mockClear();
+
+    for (let i = 0; i < 40; i += 1) {
+      act(() => {
+        jest.advanceTimersByTime(50);
+      });
+      act(() => {
+        fireEvent(scrollView, 'momentumScrollEnd', {
+          nativeEvent: { contentOffset: { x: clampedX } },
+        });
+      });
+    }
+
+    expect(mockUpdateSliderTime).toHaveBeenCalledWith(1710000000);
   });
 });

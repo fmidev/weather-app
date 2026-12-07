@@ -482,6 +482,12 @@
           "long": "The layer displays temperature on a 3-hour time step from the next hour onward for three days."
         }
       },
+      "snowDepth": {
+        "title": "Snow depth",
+        "description": "Snow depth in centimetres. Snow depth is a calculated visualization based on measurements in certain observation stations. Areas with less than 1 cm of snow are not visualized.",
+        "over": "over {{value}} cm",
+        "layerInfo": "The layer shows the observed snow depth once a day."
+      },
       "timeseriesLayerInfo": "The weather forecast on the map shows the weather symbol and temperature for numerous locations around the world. Tap the symbol to display more weather information.",
       "markdownLoadingFailed": "Loading map layer description failed"
     }

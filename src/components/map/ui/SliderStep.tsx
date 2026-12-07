@@ -10,6 +10,7 @@ import { MEDIUM_FONT } from '@assets/constants';
 
 type SliderStepProps = {
   clockType: ClockType;
+  locale?: string;
   index: number;
   isLast: boolean;
   isObservation: boolean;
@@ -20,9 +21,11 @@ type SliderStepProps = {
 };
 
 const STEP_60 = 3600;
+const STEP_DAY = 24 * STEP_60;
 
 const SliderStep: React.FC<SliderStepProps> = ({
   clockType,
+  locale,
   index,
   isLast,
   isObservation,
@@ -32,9 +35,12 @@ const SliderStep: React.FC<SliderStepProps> = ({
   stepWidth,
 }) => {
   const { colors } = useTheme() as CustomTheme;
+  // Daily steps are labelled by weekday, shorter steps by full hours.
   const hour =
-    item % STEP_60 === 0 &&
-    moment.unix(item).format(clockType === 12 ? 'h a' : 'HH');
+    step >= STEP_DAY
+      ? moment.unix(item).formatDateTime('weekdayAbbreviation', locale)
+      : item % STEP_60 === 0 &&
+        moment.unix(item).format(clockType === 12 ? 'h a' : 'HH');
   if (isLast)
     return (
       <View
