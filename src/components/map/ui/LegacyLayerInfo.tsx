@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 
-import { Config } from '@config';
+import { Config, TimeseriesSource } from '@config';
 import Text from '@components/common/AppText';
 import TemperatureLegend from '@components/markdown/TemperatureLegend';
 import { CustomTheme } from '@assets/colors';
@@ -14,6 +14,12 @@ import { CustomTheme } from '@assets/colors';
 import { State } from '@store/types';
 import { selectActiveOverlay } from '@store/map/selectors';
 import { REGULAR_FONT, BOLD_FONT } from '@assets/constants';
+import {
+  AIR_QUALITY_CLASSES,
+  AIR_QUALITY_MISSING,
+  getAirQualityParameterInfo,
+  getAirQualityParameterLegend,
+} from '@utils/airQuality';
 
 const LegacyInfo: React.FC = () => {
   const { t } = useTranslation('map');
@@ -23,6 +29,44 @@ const LegacyInfo: React.FC = () => {
   const timeseriesEnabled = layers.some((layer) => layer.type === 'Timeseries');
   const layerId = useSelector((state: State) => selectActiveOverlay(state));
   const layer = layers.find((l) => l.id === layerId);
+
+  // Further parameters of an air quality layer (e.g. PM10, PM2.5) get a legend
+  // of their own when their class limits are known.
+  const airQualityParameterLegends = layer?.legend?.hasAirQualityIndex
+    ? ((layer.sources as TimeseriesSource[] | undefined)?.[0]?.parameters ?? [])
+        .slice(1)
+        .flatMap((parameter) => {
+          const rows = getAirQualityParameterLegend(parameter);
+          return rows
+            ? [{ parameter, rows, ...getAirQualityParameterInfo(parameter) }]
+            : [];
+        })
+    : [];
+
+  const formatRange = (min?: number, max?: number, unit = '') => {
+    if (min === undefined) {
+      const missing = t('infoBottomSheet.airQualityIndex.classes.0');
+      return { text: missing, accessibilityLabel: missing };
+    }
+    const unitName = t(
+      'infoBottomSheet.airQualityIndex.unitAccessibilityLabel'
+    );
+    return max === undefined
+      ? {
+          text: `> ${min} ${unit}`,
+          accessibilityLabel: t(
+            'infoBottomSheet.airQualityIndex.overAccessibilityLabel',
+            { min, unit: unitName }
+          ),
+        }
+      : {
+          text: `${min}–${max} ${unit}`,
+          accessibilityLabel: t(
+            'infoBottomSheet.airQualityIndex.rangeAccessibilityLabel',
+            { min, max, unit: unitName }
+          ),
+        };
+  };
 
   return (
     <SafeAreaView
@@ -375,6 +419,82 @@ const LegacyInfo: React.FC = () => {
           </View>
         )}
 
+        {layer?.legend?.hasAirQualityIndex && (
+          <View testID="air_quality_legend">
+            <View style={styles.sheetTitle}>
+              <Text style={[styles.title, { color: colors.text }]}>
+                {t('infoBottomSheet.airQualityIndex.title')}
+              </Text>
+            </View>
+            <View>
+              <Text style={[styles.text, { color: colors.hourListText }]}>
+                {t('infoBottomSheet.airQualityIndex.description')}
+              </Text>
+            </View>
+            <View style={styles.rowWrapper}>
+              <View style={styles.column}>
+                {[...AIR_QUALITY_CLASSES]
+                  .reverse()
+                  .concat(AIR_QUALITY_MISSING)
+                  .map(({ index, color, labelKey }) => (
+                    <View
+                      key={index}
+                      style={[styles.row, styles.airQualityContainer]}>
+                      <View
+                        style={[
+                          styles.airQualityDot,
+                          { backgroundColor: color },
+                        ]}
+                      />
+                      <Text
+                        style={[styles.text, { color: colors.hourListText }]}>
+                        {t(labelKey)}
+                      </Text>
+                    </View>
+                  ))}
+              </View>
+            </View>
+            {airQualityParameterLegends.map(
+              ({ parameter, label, nameKey, unit, rows }) => (
+                <View
+                  key={parameter}
+                  testID={`air_quality_legend_${parameter}`}>
+                  <View style={styles.sheetTitle}>
+                    <Text style={[styles.title, { color: colors.text }]}>
+                      {nameKey ? `${t(nameKey)} (${label})` : label}
+                    </Text>
+                  </View>
+                  <View style={styles.legendRows}>
+                    {rows.map(({ index, color, min, max }) => {
+                      const range = formatRange(min, max, unit);
+                      return (
+                        <View
+                          key={index}
+                          style={[styles.row, styles.airQualityContainer]}>
+                          <View
+                            style={[
+                              styles.airQualityDot,
+                              { backgroundColor: color },
+                            ]}
+                          />
+                          <Text
+                            accessibilityLabel={range.accessibilityLabel}
+                            style={[
+                              styles.text,
+                              { color: colors.hourListText },
+                            ]}>
+                            {range.text}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              )
+            )}
+          </View>
+        )}
+
         {layerId === 7 && timeseriesEnabled && (
           <View>
             <Text style={[styles.text, { color: colors.hourListText }]}>
@@ -441,6 +561,18 @@ const styles = StyleSheet.create({
   },
   withMarginBottom: {
     marginBottom: 28,
+  },
+  airQualityContainer: {
+    marginBottom: 5,
+  },
+  legendRows: {
+    paddingBottom: 28,
+  },
+  airQualityDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    marginRight: 10,
   },
 });
 

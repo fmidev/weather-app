@@ -97,6 +97,12 @@ describe('MarkdownLayerInfo', () => {
         type: 'Timeseries',
         sources: [{ layer: 'ignored' }],
       },
+      {
+        id: 3,
+        type: 'Timeseries',
+        timeseriesMarker: 'airQualityIndex',
+        sources: [{ layer: 'ignored' }],
+      },
     ],
   };
 
@@ -153,6 +159,20 @@ describe('MarkdownLayerInfo', () => {
 
     await waitFor(() => {
       expect(mockGetLayerDocumentation).toHaveBeenCalledWith('timeseries', 'en');
+    });
+  });
+
+  it('fetches marker specific markdown for air quality timeseries layer', async () => {
+    mockGetLayerDocumentation.mockResolvedValue('# Air quality docs');
+    mockSelectActiveOverlay.mockReturnValue(3);
+
+    render(<MarkdownLayerInfo />);
+
+    await waitFor(() => {
+      expect(mockGetLayerDocumentation).toHaveBeenCalledWith(
+        'timeseries-airQualityIndex',
+        'en'
+      );
     });
   });
 });

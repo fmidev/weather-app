@@ -7,6 +7,8 @@ import { GRAY_8 } from '@assets/colors';
 
 import MlMapView from '../../src/components/map/maps/MlMapView';
 import getMapStyle from '@network/MapStyleApi';
+import { updateSelectedCallout } from '@store/map/actions';
+import { markMarkerPressIn } from '@utils/markerPress';
 import type { StyleSpecification } from '@maplibre/maplibre-react-native';
 
 jest.mock('@network/MapStyleApi', () => ({ __esModule: true, default: jest.fn() }));
@@ -448,6 +450,23 @@ describe('MlMapView', () => {
 
     expect(mockUpdateOverlays).toHaveBeenCalledTimes(2);
     expect(mockUpdateOverlays).toHaveBeenLastCalledWith(3, 'maplibre');
+  });
+
+  it('closes an open marker callout when the map is tapped', () => {
+    renderStyleMap();
+    act(() => lastMapProps.onPress());
+    expect(updateSelectedCallout).toHaveBeenCalledWith(undefined);
+  });
+
+  it('keeps the callout when the map tap started on a marker', () => {
+    renderStyleMap();
+    markMarkerPressIn();
+    act(() => lastMapProps.onPress());
+    expect(updateSelectedCallout).not.toHaveBeenCalled();
+
+    // The next tap on the map closes the callout as usual.
+    act(() => lastMapProps.onPress());
+    expect(updateSelectedCallout).toHaveBeenCalledWith(undefined);
   });
 
   it('passes bounds to timeseries overlay and wires map controls actions', async () => {

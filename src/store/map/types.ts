@@ -1,3 +1,4 @@
+import type { TimeseriesMarkerType } from '@config';
 import { Region } from 'react-native-maps';
 
 export type MapLibrary = 'react-native-maps' | 'maplibre';
@@ -110,6 +111,12 @@ export interface MapOverlay {
   observation?: Layer | TimeseriesLayer;
   forecast?: Layer | TimeseriesLayer;
   data?: TimeseriesData[];
+  /** Marker drawn for Timeseries data, see MapLayer.timeseriesMarker. */
+  timeseriesMarker?: TimeseriesMarkerType;
+  /** Parameter holding the value drawn by value-based markers. */
+  parameter?: string;
+  /** Parameters shown in the callout of value-based markers. */
+  detailParameters?: string[];
   step: number;
   tileSize?: number;
 }

@@ -482,6 +482,26 @@
           "long": "Tasolla esitetään lämpötila 3h aika-askeleella seuraavasta alkavasta tunnista kolme päivää eteenpäin."
         }
       },
+      "airQualityIndex": {
+        "title": "Ilmanlaatuindeksi",
+        "description": "Ilmanlaatuindeksi näyttää mittausasemien tunnittaisen ilmanlaadun. Indeksi määräytyy sen epäpuhtauden mukaan, jonka ilmanlaatu asemalla on huonoin. Napauta asemaa nähdäksesi sen nimen, ilmanlaatuluokan ja hiukkaspitoisuudet.",
+        "classes": {
+          "0": "Data puuttuu",
+          "1": "Hyvä",
+          "2": "Tyydyttävä",
+          "3": "Välttävä",
+          "4": "Huono",
+          "5": "Erittäin huono"
+        },
+        "parameters": {
+          "PM10": "Hengitettävät hiukkaset",
+          "PM25": "Pienhiukkaset"
+        },
+        "airQualityLabel": "Ilmanlaatu",
+        "rangeAccessibilityLabel": "{{min}}–{{max}} {{unit}}",
+        "overAccessibilityLabel": "yli {{min}} {{unit}}",
+        "unitAccessibilityLabel": "mikrogrammaa kuutiometrissä"
+      },
       "timeseriesLayerInfo": "Sääennuste kartalla näyttää sääsymbolin ja lämpötilan lukuisille paikkakunnille ympäri maailman. Symbolia painamalla saa esille lisää säätietoa.",
       "markdownLoadingFailed": "Karttatason kuvauksen lataaminen epäonnistui."
     }

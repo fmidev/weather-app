@@ -3,7 +3,7 @@ import moment from 'moment';
 import { XMLParser } from 'fast-xml-parser';
 import { LogManager } from '@maplibre/maplibre-react-native';
 
-import { MapLibrary, MapOverlay } from '@store/map/types';
+import { MapLibrary, MapOverlay, TimeseriesData } from '@store/map/types';
 import { Config, MapLayer, TimeseriesSource, WMSSource } from '@config';
 import i18n from '@i18n';
 
@@ -132,21 +132,44 @@ export const getOverlayData = async (
   return getWMSLayerUrlsAndBounds(sources, overlay, library);
 };
 
-export const getTimeseriesData = async (
-  sources: { [name: string]: string },
-  overlay: MapLayer
-): Promise<Map<number, MapOverlay> | undefined> => {
-  const overlayMap = new Map();
-  const toReturn = { type: 'Timeseries' } as MapOverlay;
-  const [layer] = overlay.sources as TimeseriesSource[];
-  const { language } = i18n;
+/**
+ * Builds the time parameters of a Timeseries request.
+ * Forecasts start from the next full step; observations end at the current step.
+ * Times are aligned to the step, so the URL stays the same for the whole step
+ * and responses can be cached.
+ */
+const getTimeseriesTimeParams = (
+  layer: TimeseriesSource,
+  times: MapLayer['times'],
+  now: number
+) => {
+  const stepSeconds = times.timeStep * 60;
+  const currentStep = now - (now % stepSeconds);
 
-  const now = moment().unix();
+  if (layer.type === 'observation') {
+    const steps = times.observation ?? 1;
+    return {
+      timestep: times.timeStep,
+      starttime: currentStep - (steps - 1) * stepSeconds,
+      timesteps: steps,
+    };
+  }
 
-  const params = {
-    timeStep: overlay.times.timeStep,
+  return {
+    timeStep: times.timeStep,
     starttime: now - (now % 3600) + 3600, // round to next hour
-    timeSteps: overlay.times.forecast,
+    timeSteps: times.forecast,
+  };
+};
+
+const fetchTimeseriesSource = async (
+  sources: { [name: string]: string },
+  layer: TimeseriesSource,
+  times: MapLayer['times'],
+  now: number
+) => {
+  const params = {
+    ...getTimeseriesTimeParams(layer, times, now),
     param: [
       'lonlat',
       'population',
@@ -159,7 +182,7 @@ export const getTimeseriesData = async (
         ? layer.keyword
         : layer.keyword.join(','),
     format: 'json',
-    lang: language,
+    lang: i18n.language,
     producer: layer.producer || 'default',
     attributes: 'lonlat,population,name',
     who: `${packageJSON.name}-${Platform.OS}`,
@@ -180,9 +203,93 @@ export const getTimeseriesData = async (
   );
   const responseEtag = headers?.get?.('etag') ?? headers?.etag;
 
+  return {
+    // An empty result is returned as an array instead of an object.
+    data: (data && !Array.isArray(data) ? data : {}) as TimeseriesData,
+    etag: typeof responseEtag === 'string' ? responseEtag : undefined,
+  };
+};
+
+/** Latest epoch time that has a value for the given parameter. */
+const getLatestDataTime = (
+  data: TimeseriesData,
+  parameter: string | undefined
+): number | undefined => {
+  let latest: number | undefined;
+  Object.values(data).forEach((populations) =>
+    Object.values(populations).forEach((names) =>
+      Object.values(names).forEach((rows) =>
+        rows.forEach((row) => {
+          const value = parameter ? row[parameter] : row.epochtime;
+          if (
+            value !== null &&
+            value !== undefined &&
+            (latest === undefined || row.epochtime > latest)
+          ) {
+            latest = row.epochtime;
+          }
+        })
+      )
+    )
+  );
+  return latest;
+};
+
+export const getTimeseriesData = async (
+  sources: { [name: string]: string },
+  overlay: MapLayer
+): Promise<Map<number, MapOverlay> | undefined> => {
+  const overlayMap = new Map();
+  const toReturn = { type: 'Timeseries' } as MapOverlay;
+  const layers = overlay.sources as TimeseriesSource[];
+  const [layer] = layers;
+
+  const now = moment().unix();
+
+  const responses = await Promise.all(
+    layers.map((source) =>
+      fetchTimeseriesSource(sources, source, overlay.times, now)
+    )
+  );
+
+  // Merge locations from all sources; the first source wins on duplicates.
+  const data =
+    responses.length === 1
+      ? responses[0].data
+      : responses.reduceRight(
+          (merged, response) => ({ ...merged, ...response.data }),
+          {} as TimeseriesData
+        );
+  const etags = responses.map((response) => response.etag);
+  const etag = etags.every((value) => value !== undefined)
+    ? etags.join(',')
+    : undefined;
+
+  const timeseriesMarker = overlay.timeseriesMarker ?? 'weatherSymbol';
+  const isAirQuality = timeseriesMarker === 'airQualityIndex';
+  const parameter = isAirQuality ? layer.parameters[0] : undefined;
+  // Further parameters of an air quality layer are shown in the station callout.
+  const detailParameters = isAirQuality ? layer.parameters.slice(1) : undefined;
+
+  let timeRange: { start?: number | string; end?: string | number } = {
+    start: layer.type === 'observation' ? Infinity : undefined,
+    end: layer.type === 'observation' ? undefined : Infinity,
+  };
+  if (layer.type === 'observation') {
+    const { starttime } = getTimeseriesTimeParams(layer, overlay.times, now);
+    const latest = getLatestDataTime(data, parameter);
+    timeRange = {
+      start: moment.unix(starttime).toISOString(),
+      end: latest !== undefined ? moment.unix(latest).toISOString() : undefined,
+    };
+  }
+
   Object.assign(toReturn, {
     data,
-    etag: typeof responseEtag === 'string' ? responseEtag : undefined,
+    etag,
+    timeseriesMarker,
+    parameter,
+    detailParameters,
     order: [
       ...new Set(
         Object.keys(data)
@@ -193,10 +300,7 @@ export const getTimeseriesData = async (
           .reverse()
       ),
     ],
-    [layer.type]: {
-      start: layer.type === 'observation' ? Infinity : undefined,
-      end: layer.type === 'observation' ? undefined : Infinity,
-    },
+    [layer.type]: timeRange,
     step: overlay.times.timeStep,
   });
 

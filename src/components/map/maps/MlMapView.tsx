@@ -43,6 +43,7 @@ import {
 } from '@store/map/actions';
 
 import { Config } from '@config';
+import { consumeMarkerPress } from '@utils/markerPress';
 import { useReloader } from '@utils/reloader';
 import getMapStyle from '@network/MapStyleApi';
 import {
@@ -113,6 +114,7 @@ const MlMapView: React.FC<MapViewProps> = ({
   sessionId,
   animateToArea,
   setAnimateToArea,
+  updateSelectedCallout,
   infoSheetRef,
   mapLayersSheetRef,
 }) => {
@@ -318,6 +320,12 @@ const MlMapView: React.FC<MapViewProps> = ({
     [styleReady, mapReady, initialRegion]
   );
 
+  // Tapping the map closes an open marker callout. A tap on a marker also
+  // reaches the map; the marker handles that one itself.
+  const onMapPress = () => {
+    if (!consumeMarkerPress()) updateSelectedCallout(undefined);
+  };
+
   const animateToCurrentLocation = () => {
     cameraRef.current?.flyTo({
       center: [initialRegion.longitude, initialRegion.latitude],
@@ -380,6 +388,7 @@ const MlMapView: React.FC<MapViewProps> = ({
         onDidFinishLoadingStyle={() => setReadyStyle(mapStyle)}
         onDidFinishRenderingFrameFully={onDidFinishRenderingFrame}
         onRegionDidChange={onRegionDidChange}
+        onPress={onMapPress}
         touchRotate={false}
         touchPitch={false}
         attribution={false}

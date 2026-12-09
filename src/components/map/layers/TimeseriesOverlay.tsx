@@ -11,6 +11,7 @@ import { selectSliderTime, selectRegion } from '@store/map/selectors';
 
 import TimeseriesMarker from './TimeseriesMarker';
 import MlTimeseriesMarker from './MlTimeseriesMarker';
+import AirQualityMarker from './AirQualityMarker';
 
 const mapStateToProps = (state: State) => ({
   region: selectRegion(state),
@@ -36,7 +37,13 @@ const TimeseriesOverlay: React.FC<TimeseriesOverlayProps> = ({
   mapBounds,
   zoom
 }) => {
-  const { data } = overlay;
+  const {
+    data,
+    timeseriesMarker = 'weatherSymbol',
+    parameter,
+    detailParameters,
+  } = overlay;
+  const isAirQuality = timeseriesMarker === 'airQualityIndex';
 
   const getZoomLevel = (longitudeDelta: number) => {
     const angle = longitudeDelta;
@@ -147,9 +154,70 @@ const TimeseriesOverlay: React.FC<TimeseriesOverlayProps> = ({
   );
 
   const { markers } = useMemo(
-    () => getCluster(points, region),
-    [points, region, getCluster]
+    () =>
+      isAirQuality ? { markers: [] } : getCluster(points, region),
+    [points, region, getCluster, isAirQuality]
   );
+
+  // Air quality stations are not clustered: every station in view is drawn
+  // and worse index values are drawn on top of better ones.
+  const airQualityPoints = useMemo(() => {
+    if (!isAirQuality || !parameter) return [];
+    const [minLon, minLat, maxLon, maxLat] = getBBox(region);
+    return points
+      .map(({ geometry, properties }) => {
+        const [longitude, latitude] = geometry.coordinates;
+        const row = properties.weatherData.find(
+          ({ epochtime }: { epochtime: number }) => sliderTime === epochtime
+        );
+        return {
+          name: properties.name as string,
+          longitude,
+          latitude,
+          value: row?.[parameter] as number | null | undefined,
+          details: (detailParameters ?? []).map((detail) => ({
+            parameter: detail,
+            value: row?.[detail] as number | null | undefined,
+          })),
+        };
+      })
+      .filter(
+        ({ longitude, latitude }) =>
+          longitude >= minLon &&
+          longitude <= maxLon &&
+          latitude >= minLat &&
+          latitude <= maxLat
+      )
+      .sort((a, b) => (a.value ?? 0) - (b.value ?? 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    isAirQuality,
+    parameter,
+    detailParameters,
+    points,
+    region,
+    sliderTime,
+    mapBounds,
+  ]);
+
+  if (isAirQuality) {
+    return (
+      <>
+        {airQualityPoints.map(
+          ({ name, longitude, latitude, value, details }) => (
+          <AirQualityMarker
+            key={`${name}-${longitude}-${latitude}`}
+            name={name}
+            coordinate={[longitude, latitude]}
+            value={value}
+            details={details}
+            library={library}
+          />
+          )
+        )}
+      </>
+    );
+  }
 
   const renderCluster = () =>
     markers.map(({ geometry, properties }) => {

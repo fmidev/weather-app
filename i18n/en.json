@@ -482,6 +482,26 @@
           "long": "The layer displays temperature on a 3-hour time step from the next hour onward for three days."
         }
       },
+      "airQualityIndex": {
+        "title": "Air quality index",
+        "description": "The air quality index shows the hourly air quality at measurement stations. The index is determined by the pollutant with the worst air quality at each station. Tap a station to see its name, air quality class and particle concentrations.",
+        "classes": {
+          "0": "Data missing",
+          "1": "Good",
+          "2": "Satisfactory",
+          "3": "Fair",
+          "4": "Poor",
+          "5": "Very poor"
+        },
+        "parameters": {
+          "PM10": "Inhalable particles",
+          "PM25": "Fine particles"
+        },
+        "airQualityLabel": "Air quality",
+        "rangeAccessibilityLabel": "{{min}} to {{max}} {{unit}}",
+        "overAccessibilityLabel": "over {{min}} {{unit}}",
+        "unitAccessibilityLabel": "micrograms per cubic metre"
+      },
       "timeseriesLayerInfo": "The weather forecast on the map shows the weather symbol and temperature for numerous locations around the world. Tap the symbol to display more weather information.",
       "markdownLoadingFailed": "Loading map layer description failed"
     }

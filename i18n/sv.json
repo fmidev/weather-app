@@ -482,6 +482,26 @@
           "long": "Lagret visar temperatur med 3 timmars tidssteg från nästa timme och tre dagar framåt."
         }
       },
+      "airQualityIndex": {
+        "title": "Luftkvalitetsindex",
+        "description": "Luftkvalitetsindexet visar luftkvaliteten per timme vid mätstationerna. Indexet bestäms av den förorening som har den sämsta luftkvaliteten vid stationen. Tryck på en station för att se dess namn, luftkvalitetsklass och partikelhalter.",
+        "classes": {
+          "0": "Data saknas",
+          "1": "God",
+          "2": "Nöjaktig",
+          "3": "Försvarlig",
+          "4": "Dålig",
+          "5": "Mycket dålig"
+        },
+        "parameters": {
+          "PM10": "Inandningsbara partiklar",
+          "PM25": "Fina partiklar"
+        },
+        "airQualityLabel": "Luftkvalitet",
+        "rangeAccessibilityLabel": "{{min}} till {{max}} {{unit}}",
+        "overAccessibilityLabel": "över {{min}} {{unit}}",
+        "unitAccessibilityLabel": "mikrogram per kubikmeter"
+      },
       "timeseriesLayerInfo": "Vädersymbolen och temperaturen på kartan visar väderprognosen på många orter runt om i världen. Genom att trycka på symbolen får man fram mer väderinformation.",
       "markdownLoadingFailed": "Laddning av kartlagrets beskrivning misslyckades."
     }

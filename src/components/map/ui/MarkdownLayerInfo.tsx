@@ -59,7 +59,12 @@ const MarkdownLayerInfo: React.FC<MarkdownLayerInfoProps> = ({activeOverlay}) =>
       if (layer.id === activeOverlay) {
         const source = layer.sources[0] as WMSSource;
         if (source.layer) fetchMarkdown(source.layer);
-        if (layer.type === 'Timeseries') fetchMarkdown('timeseries');
+        if (layer.type === 'Timeseries') {
+          const marker = layer.timeseriesMarker ?? 'weatherSymbol';
+          fetchMarkdown(
+            marker === 'weatherSymbol' ? 'timeseries' : `timeseries-${marker}`
+          );
+        }
         break;
       }
     }

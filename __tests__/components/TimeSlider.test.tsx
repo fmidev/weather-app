@@ -265,6 +265,8 @@ describe('TimeSlider', () => {
   });
 
   it('dispatches initial slider time selection and triggers haptics after layout', () => {
+    // Current time before the slider range
+    jest.setSystemTime(1709990000 * 1000);
     const store = createStore({
       mock: {
         activeOverlayId: 1,
@@ -296,5 +298,40 @@ describe('TimeSlider', () => {
       payload: 1710000000,
     });
     expect(mockHapticTrigger).toHaveBeenCalled();
+  });
+
+  it('scrolls to the latest step when the data ends before the current time', () => {
+    jest.setSystemTime((1710007200 + 2 * 3600) * 1000);
+    const scrollTo = jest
+      .spyOn(ScrollView.prototype, 'scrollTo')
+      .mockImplementation(() => {});
+    const store = createStore({
+      mock: {
+        activeOverlayId: 1,
+        sliderTime: 1710000000,
+        overlay: {
+          step: 60,
+          observation: { end: '2024-03-09T18:00:00Z' },
+        },
+        clockType: 24,
+        animationSpeed: 50,
+      },
+    });
+
+    const { UNSAFE_getByType: unsafeGetByType } = render(
+      <Provider store={store as any}>
+        <TimeSlider />
+      </Provider>
+    );
+
+    act(() => {
+      fireEvent(unsafeGetByType(ScrollView), 'layout');
+    });
+
+    // Three hourly steps: scroll to the last one.
+    expect(scrollTo).toHaveBeenCalledWith(
+      expect.objectContaining({ animated: false })
+    );
+    expect((scrollTo.mock.calls[0][0] as { x: number }).x).toBeGreaterThan(0);
   });
 });

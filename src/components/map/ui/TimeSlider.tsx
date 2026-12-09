@@ -192,7 +192,12 @@ const TimeSlider: React.FC<TimeSliderProps> = ({
   const onLayout = () => {
     const now = moment().format('X');
     const roundedNow = Math.floor(Number(now) / sliderStep) * sliderStep;
-    const i = sliderTimes.indexOf(roundedNow);
+    const lastIndex = sliderTimes.length - 1;
+    // Observation data may lag behind the current time: start from the latest step then.
+    const i =
+      lastIndex > 0 && roundedNow > sliderTimes[lastIndex]
+        ? lastIndex
+        : sliderTimes.indexOf(roundedNow);
     if (i > 0 && sliderRef.current) {
       sliderRef.current.scrollTo({
         x: Math.floor(i * stepWidth),

@@ -24,6 +24,15 @@ jest.mock('../../src/components/map/layers/TimeseriesMarker', () => ({
   default: (props: any) => mockTimeseriesMarker(props),
 }));
 
+const mockAirQualityMarker = jest.fn((props) => (
+  <Text testID={`air-quality-marker-${props.name}`}>{props.name}</Text>
+));
+
+jest.mock('../../src/components/map/layers/AirQualityMarker', () => ({
+  __esModule: true,
+  default: (props: any) => mockAirQualityMarker(props),
+}));
+
 jest.mock('../../src/components/map/layers/MlTimeseriesMarker', () => ({
   __esModule: true,
   default: (props: any) => mockMlTimeseriesMarker(props),
@@ -74,6 +83,7 @@ describe('TimeseriesOverlay', () => {
     mockSelectSliderTime.mockClear();
     mockTimeseriesMarker.mockClear();
     mockMlTimeseriesMarker.mockClear();
+    mockAirQualityMarker.mockClear();
   });
 
   it('renders react-native-maps markers for matching slider time', () => {
@@ -196,5 +206,92 @@ describe('TimeseriesOverlay', () => {
     expect(toJSON()).toBeNull();
     expect(mockTimeseriesMarker).not.toHaveBeenCalled();
     expect(mockMlTimeseriesMarker).not.toHaveBeenCalled();
+  });
+
+  describe('air quality index', () => {
+    const station = (value: number | null, pm10: number | null = null) => [
+      {
+        epochtime: 1710000000,
+        AQINDEX_PT1H_avg: value,
+        PM10_PT1H_avg: pm10,
+        PM25_PT1H_avg: null,
+      },
+    ];
+    const airQualityOverlay = {
+      type: 'Timeseries',
+      step: 60,
+      timeseriesMarker: 'airQualityIndex',
+      parameter: 'AQINDEX_PT1H_avg',
+      detailParameters: ['PM10_PT1H_avg', 'PM25_PT1H_avg'],
+      data: {
+        '24.95,60.18': { '0': { Kallio: station(3, 12) } },
+        '24.90,60.20': { '0': { Mannerheimintie: station(1) } },
+        '24.98,60.17': { '0': { Sörnäinen: station(null) } },
+        '25.47,65.01': { '0': { Oulu: station(2) } },
+      },
+    } as any;
+    const store = createStore({
+      mock: {
+        region: {
+          latitude: 60.1699,
+          longitude: 24.9384,
+          latitudeDelta: 2,
+          longitudeDelta: 2,
+        },
+        sliderTime: 1710000000,
+      },
+    });
+
+    it('draws every station in view without clustering, worst on top', () => {
+      render(
+        <Provider store={store as any}>
+          <TimeseriesOverlay overlay={airQualityOverlay} />
+        </Provider>
+      );
+
+      const drawn = mockAirQualityMarker.mock.calls.map(([props]) => [
+        props.name,
+        props.value,
+      ]);
+      // Oulu is outside the region; missing data is drawn first.
+      expect(drawn).toEqual([
+        ['Sörnäinen', null],
+        ['Mannerheimintie', 1],
+        ['Kallio', 3],
+      ]);
+      expect(mockAirQualityMarker).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Kallio',
+          coordinate: [24.95, 60.18],
+          details: [
+            { parameter: 'PM10_PT1H_avg', value: 12 },
+            { parameter: 'PM25_PT1H_avg', value: null },
+          ],
+          library: 'react-native-maps',
+        })
+      );
+      expect(mockTimeseriesMarker).not.toHaveBeenCalled();
+    });
+
+    it('passes the map library to the marker', () => {
+      render(
+        <Provider store={store as any}>
+          <TimeseriesOverlay
+            overlay={airQualityOverlay}
+            library="maplibre"
+            zoom={8}
+            mapBounds={[
+              [26, 61],
+              [24, 60],
+            ]}
+          />
+        </Provider>
+      );
+
+      expect(mockAirQualityMarker).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Kallio', library: 'maplibre' })
+      );
+      expect(mockMlTimeseriesMarker).not.toHaveBeenCalled();
+    });
   });
 });

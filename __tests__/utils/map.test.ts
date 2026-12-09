@@ -14,6 +14,8 @@ jest.mock('@maplibre/maplibre-react-native', () => ({
 
 import {
   getBoundingBox,
+  getSliderMaxUnix,
+  getSliderMinUnix,
   getTimeseriesData,
   getWMSLayerUrlsAndBounds,
   isPointInsideBoundingBox,
@@ -300,6 +302,183 @@ describe('map helper functions', () => {
         headers: { 'fmi-apikey': 'smartmet-key' },
       })
     );
+  });
+
+  describe('air quality observations', () => {
+    const sources = { smartmet: 'https://example.test' };
+    const overlay = {
+      id: 10,
+      type: 'Timeseries',
+      timeseriesMarker: 'airQualityIndex',
+      sources: [
+        {
+          source: 'smartmet',
+          type: 'observation',
+          producer: 'airquality_urban',
+          parameters: ['AQINDEX_PT1H_avg', 'PM10_PT1H_avg', 'PM25_PT1H_avg'],
+          keyword: 'air_quality_urban',
+        },
+        {
+          source: 'smartmet',
+          type: 'observation',
+          producer: 'airquality_fmi',
+          parameters: ['AQINDEX_PT1H_avg'],
+          keyword: 'air_quality',
+        },
+      ],
+      times: { timeStep: 60, observation: 24 },
+    } as any;
+
+    const NOW = Date.UTC(2026, 11, 9, 14, 40) / 1000;
+    const HOUR = 3600;
+    const currentHour = NOW - (NOW % HOUR);
+
+    beforeEach(() => {
+      jest.useFakeTimers({ now: NOW * 1000 });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('requests past hours from every source and merges the locations', async () => {
+      (axiosClient as jest.Mock)
+        .mockResolvedValueOnce({
+          data: {
+            '24.95, 60.18': {
+              '0': {
+                'Helsinki Kallio 2': [
+                  { epochtime: currentHour - HOUR, AQINDEX_PT1H_avg: 1 },
+                  { epochtime: currentHour, AQINDEX_PT1H_avg: null },
+                ],
+              },
+            },
+            '24.28696, 61.84591': {
+              '0': {
+                'Hyytiälä urban': [
+                  { epochtime: currentHour, AQINDEX_PT1H_avg: 3 },
+                ],
+              },
+            },
+          },
+          headers: { etag: '"urban"' },
+        })
+        .mockResolvedValueOnce({
+          data: {
+            '24.28696, 61.84591': {
+              '0': {
+                Hyytiälä: [{ epochtime: currentHour, AQINDEX_PT1H_avg: 1 }],
+              },
+            },
+            '21.37479, 59.77909': {
+              '0': {
+                Utö: [{ epochtime: currentHour - HOUR, AQINDEX_PT1H_avg: 2 }],
+              },
+            },
+          },
+          headers: { etag: '"fmi"' },
+        });
+
+      const result = (await getTimeseriesData(sources, overlay))?.get(10);
+
+      expect(axiosClient).toHaveBeenCalledTimes(2);
+      const calls = (axiosClient as jest.Mock).mock.calls.map(
+        ([options]) => options.params
+      );
+      expect(calls.map((params) => params.producer)).toEqual([
+        'airquality_urban',
+        'airquality_fmi',
+      ]);
+      expect(calls.map((params) => params.keyword)).toEqual([
+        'air_quality_urban',
+        'air_quality',
+      ]);
+      calls.forEach((params) => {
+        expect(params.starttime).toBe(currentHour - 23 * HOUR);
+        expect(params.timesteps).toBe(24);
+        expect(params.timestep).toBe(60);
+      });
+      expect(calls[0].param).toBe(
+        'lonlat,population,name,epochtime,AQINDEX_PT1H_avg,PM10_PT1H_avg,PM25_PT1H_avg'
+      );
+      expect(calls[1].param).toBe(
+        'lonlat,population,name,epochtime,AQINDEX_PT1H_avg'
+      );
+
+      const data = result?.data as any;
+      expect(Object.keys(data).sort()).toEqual([
+        '21.37479, 59.77909',
+        '24.28696, 61.84591',
+        '24.95, 60.18',
+      ]);
+      // The first source wins for locations returned by both sources.
+      expect(Object.keys(data['24.28696, 61.84591']['0'])).toEqual([
+        'Hyytiälä urban',
+      ]);
+
+      expect(result?.timeseriesMarker).toBe('airQualityIndex');
+      expect(result?.parameter).toBe('AQINDEX_PT1H_avg');
+      // Further parameters of the first source are shown in the callout.
+      expect(result?.detailParameters).toEqual([
+        'PM10_PT1H_avg',
+        'PM25_PT1H_avg',
+      ]);
+      expect(result?.etag).toBe('"urban","fmi"');
+      expect(result?.forecast).toBeUndefined();
+      expect(result?.observation).toEqual({
+        start: new Date((currentHour - 23 * HOUR) * 1000).toISOString(),
+        end: new Date(currentHour * 1000).toISOString(),
+      });
+    });
+
+    it('ends the observation range at the latest time with a value', async () => {
+      (axiosClient as jest.Mock).mockResolvedValue({
+        data: {
+          '24.95, 60.18': {
+            '0': {
+              Kallio: [
+                { epochtime: currentHour - HOUR, AQINDEX_PT1H_avg: 2 },
+                { epochtime: currentHour, AQINDEX_PT1H_avg: null },
+              ],
+            },
+          },
+        },
+      });
+
+      const result = (await getTimeseriesData(sources, overlay))?.get(10);
+
+      expect(result?.observation?.end).toBe(
+        new Date((currentHour - HOUR) * 1000).toISOString()
+      );
+      // No etag from the server means the overlay is always refreshed.
+      expect(result?.etag).toBeUndefined();
+    });
+
+    it('gives the time slider the past 24 hours up to the latest value', async () => {
+      (axiosClient as jest.Mock).mockResolvedValue({
+        data: {
+          '24.95, 60.18': {
+            '0': {
+              Kallio: [{ epochtime: currentHour, AQINDEX_PT1H_avg: 1 }],
+            },
+          },
+        },
+      });
+      const result = (await getTimeseriesData(sources, overlay))?.get(10);
+      (Config.get as jest.Mock).mockReturnValue({ layers: [overlay] });
+
+      expect(getSliderMaxUnix(10, result)).toBe(currentHour);
+      expect(getSliderMinUnix(10, result)).toBe(currentHour - 23 * HOUR);
+    });
+
+    it('handles sources without any locations', async () => {
+      (axiosClient as jest.Mock).mockResolvedValue({ data: [] });
+
+      const result = (await getTimeseriesData(sources, overlay))?.get(10);
+
+      expect(result?.data).toEqual({});
+      expect(result?.observation?.end).toBeUndefined();
+    });
   });
 
   it('should calculate bounding box from coordinates', () => {

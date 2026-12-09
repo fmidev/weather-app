@@ -91,6 +91,9 @@ type PressureUnit = 'hPa' | 'inHg' | 'mmHg' | 'mbar';
 export type MeasurementUnit =
   TemperatureUnit | PrecipitationUnit | WindUnit | PressureUnit;
 
+/** Marker types available for Timeseries map layers. */
+export type TimeseriesMarkerType = 'weatherSymbol' | 'airQualityIndex';
+
 /** Groups related layers, such as different time resolutions of the same product. */
 interface LayerGroup {
   /** Unique group identifier. */
@@ -139,9 +142,24 @@ export interface MapLayer {
     hasTemperatureShort?: boolean;
     /** Include the long temperature product description. */
     hasTemperatureLong?: boolean;
+    /** Include the air quality index description and legend. */
+    hasAirQualityIndex?: boolean;
   };
-  /** Use WMS sources for WMS layers and TimeSeries sources for Timeseries layers. */
+  /**
+   * Use WMS sources for WMS layers and TimeSeries sources for Timeseries layers.
+   * Data from several TimeSeries sources is merged; the first source wins for
+   * locations returned by more than one source.
+   */
   sources: WMSSource[] | TimeseriesSource[];
+  /**
+   * Marker drawn for each location of a Timeseries layer. Defaults to 'weatherSymbol',
+   * which uses smartSymbol, temperature, windSpeedMS and windDirection.
+   * 'airQualityIndex' draws a coloured dot from the first parameter of the first source,
+   * using index classes 1-5; 0 or a missing value is shown as missing data.
+   * Further parameters of the source, such as PM10_PT1H_avg and PM25_PT1H_avg,
+   * are listed in the callout opened by tapping the station.
+   */
+  timeseriesMarker?: TimeseriesMarkerType;
   /** Time resolution and observation/forecast ranges for the animation. */
   times: Times;
   /** Tile size in pixels, shared across platforms or selected per platform. */
@@ -481,7 +499,8 @@ interface MapInfoBottomSheet {
   /**
    * Markdown URL template with {lang} and {layer} placeholders.
    * All colons in a WMS layer name become hyphens.
-   * Timeseries layers use 'timeseries'.
+   * Timeseries layers use 'timeseries', or 'timeseries-{marker}' for a
+   * timeseriesMarker other than 'weatherSymbol', e.g. 'timeseries-airQualityIndex'.
    */
   url: string;
 }
