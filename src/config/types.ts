@@ -142,6 +142,8 @@ export interface MapLayer {
     hasTemperatureShort?: boolean;
     /** Include the long temperature product description. */
     hasTemperatureLong?: boolean;
+    /** Include the snow depth product description and legend. */
+    hasSnowDepth?: boolean;
     /** Include the air quality index description and legend. */
     hasAirQualityIndex?: boolean;
   };
