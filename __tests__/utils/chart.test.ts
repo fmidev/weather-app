@@ -108,7 +108,7 @@ describe('chart utils', () => {
     it('aligns secondary weather chart domain to temperature tick count', () => {
       expect(
         secondaryYDomainForWeatherChart([1.2, 6.1], { y: [-10, 20] })
-      ).toEqual({ y: [0, 6] });
+      ).toEqual({ y: [0, 12] });
       expect(secondaryYDomainForWeatherChart([1, 2], { x: [1, 2] })).toEqual({
         y: [0, 10],
       });
@@ -116,13 +116,25 @@ describe('chart utils', () => {
 
     it('uses a safe secondary domain for missing or invalid values', () => {
       expect(secondaryYDomainForWeatherChart([], { y: [-10, 20] })).toEqual({
-        y: [0, 10],
+        y: [0, 12],
       });
       expect(
         secondaryYDomainForWeatherChart([null, NaN, Infinity], {
           y: [-10, 20],
         })
-      ).toEqual({ y: [0, 10] });
+      ).toEqual({ y: [0, 12] });
+    });
+
+    it.each([
+      [-5, 10, [0], 6],
+      [-5, 20, [0.2], 5],
+      [-30, 10, [2], 8],
+      [-100, 100, [21], 24],
+      [0, 20, [4.1], 8],
+      [-5, 10, [25.5], 27],
+    ])('uses whole precipitation steps for temperature domain %s to %s', (minimum, maximum, rain, expectedMaximum) => {
+      expect(secondaryYDomainForWeatherChart(rain, { y: [minimum, maximum] }))
+        .toEqual({ y: [0, expectedMaximum] });
     });
 
     it('uses a safe secondary domain for an invalid temperature domain', () => {

@@ -180,12 +180,6 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
               </View>
             )}
           </View>
-          <View style={styles.legendRow}>
-            <Line color={colors.secondaryBorder} height={1} />
-            <Text style={[styles.legendText, { color: colors.hourListText }]}>
-              {t(`weather:charts:zeroLine`).toLocaleLowerCase()}
-            </Text>
-          </View>
         </View>
       )}
       {(chartType === 'precipitation' || chartType === 'weather') && (

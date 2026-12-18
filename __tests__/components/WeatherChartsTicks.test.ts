@@ -3,7 +3,27 @@ import {
   alignTemperatureDomain,
   alignWindDomain,
   getChartYTicks,
+  getWeatherYTicks,
 } from '@components/weather/charts/ticks';
+
+test('adds one-mm weather ticks when they fit between the shared grid lines', () => {
+  expect(getWeatherYTicks({ y: [-30, 10] }, { y: [0, 8] }, 9))
+    .toEqual([-30, -25, -20, -15, -10, -5, 0, 5, 10]);
+  expect(getWeatherYTicks({ y: [-30, 10] }, { y: [0, 8] }, 4))
+    .toEqual([-30, -20, -10, 0, 10]);
+});
+
+test('keeps whole precipitation steps for larger amounts and limited label space', () => {
+  expect(getWeatherYTicks({ y: [-5, 10] }, { y: [0, 27] }, 9))
+    .toEqual([-5, 0, 5, 10]);
+  expect(getWeatherYTicks({ y: [-5, 10] }, { y: [0, 27] }, 6))
+    .toEqual([-5, 0, 5, 10]);
+});
+
+test('avoids fractional temperatures when denser precipitation labels would require them', () => {
+  expect(getWeatherYTicks({ y: [-5, 10] }, { y: [0, 6] }, 9))
+    .toEqual([-5, 0, 5, 10]);
+});
 
 test('includes the freezing point in evenly spaced temperature ticks', () => {
   const domain = alignTemperatureDomain({ y: [-5, 15] }, 'temperature');

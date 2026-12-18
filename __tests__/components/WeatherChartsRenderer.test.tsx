@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 import moment from 'moment';
 
 import ChartDataRenderer from '@components/weather/charts/ChartDataRenderer';
@@ -87,17 +87,21 @@ jest.mock('victory-native', () => {
     CartesianChart: (props: any) => {
       mockCartesianChart(props);
       const sortedData = [...props.data].sort((a: any, b: any) => a.x - b.x);
+      const yScale = props.yKeys.includes('temperature') && props.yKeys.includes('precipitation1h')
+        ? (value: number) => 100 - (value - props.domain.y[0]) /
+          (props.domain.y[1] - props.domain.y[0]) * 80
+        : (value: number) => 90 - value;
       const points = Object.fromEntries(props.yKeys.map((key: string) => [
         key,
         sortedData.map((item: any, index: number) => ({
-          x: index * 10, xValue: item.x, y: item[key] == null ? null : 90 - item[key],
+          x: index * 10, xValue: item.x, y: item[key] == null ? null : yScale(item[key]),
           yValue: item[key],
         })),
       ]));
       const chartArgs = {
         points,
         chartBounds: { left: 0, right: 200, top: 20, bottom: 100 },
-        yScale: (value: number) => 90 - value,
+        yScale,
         xScale: (value: number) => value / 100,
       };
       return (
@@ -123,6 +127,7 @@ test('renders temperature data through CartesianChart and Line', () => {
       chartType="temperature"
       domain={{ x: [1000, 2000], y: [0, 10] }}
       tickValues={[1000, 2000]}
+      yTickValues={[0, 2, 4, 6, 8, 10]}
       width={300}
       topPadding={80}
       height={360}
@@ -139,6 +144,7 @@ test('renders temperature data through CartesianChart and Line', () => {
     xKey: 'x',
     yKeys: ['temperature', 'feelsLike', 'dewPoint'],
     padding: expect.objectContaining({ top: 80 }),
+    yAxis: [expect.objectContaining({ tickValues: [0, 2, 4, 6, 8, 10], tickCount: 6 })],
   }));
   expect(mockLine).toHaveBeenCalledTimes(1);
 });
@@ -163,6 +169,47 @@ test('uses zero-aligned temperature ticks for the grid', () => {
   const { tickValues, tickCount } = mockCartesianChart.mock.calls[0][0].yAxis[0];
   expect(tickValues).toEqual([-5, 0, 5, 10, 15]);
   expect(tickCount).toBe(tickValues.length);
+});
+
+test.each([
+  { chartType: 'weather' as const, domain: [-25, 5], rounded: [-30, 10] },
+  { chartType: 'wind' as const, domain: [0, 15], rounded: [0, 16] },
+])('keeps the requested $chartType viewport when Victory rounds the scale', ({ chartType, domain, rounded }) => {
+  mockCartesianChart.mockClear();
+  const onYScaleChange = jest.fn();
+  const props = {
+    chartType,
+    data: [{ x: 1000, temperature: -10, windSpeedMS: 4 }],
+    domain: { x: [1000, 2000] as [number, number], y: domain as [number, number] },
+    tickValues: [1000, 2000],
+    width: 300,
+    locale: 'fi',
+    clockType: 24 as const,
+    isDaily: false,
+    observation: true,
+    precipitationValues: [null],
+    onYScaleChange,
+  };
+  const view = render(<ChartDataRenderer {...props} />);
+  const initial = mockCartesianChart.mock.calls.at(-1)![0];
+  const scaleDomain = [...rounded].reverse();
+  act(() => initial.onScaleChange(undefined, {
+    domain: () => scaleDomain,
+    range: () => [40, 250],
+  }));
+
+  const updated = mockCartesianChart.mock.calls.at(-1)![0];
+  expect(updated.domain.y).toEqual(rounded);
+  expect(updated.yAxis[0].domain).toEqual(rounded);
+  expect(updated.viewport.y).toEqual(domain);
+  expect(updated.yAxis[0].tickValues).toEqual(initial.yAxis[0].tickValues);
+  expect(onYScaleChange).toHaveBeenLastCalledWith(scaleDomain, [40, 250]);
+
+  // A different requested range must not reuse the previous rounding bounds.
+  view.rerender(<ChartDataRenderer {...props} domain={{ ...props.domain, y: [-10, 20] }} />);
+  const changed = mockCartesianChart.mock.calls.at(-1)![0];
+  expect(changed.domain.y).toEqual([-10, 20]);
+  expect(changed.viewport.y).toEqual([-10, 20]);
 });
 
 test('uses five-hPa ticks in pressure observation charts', () => {
@@ -595,14 +642,19 @@ test('draws daily rain on its own day from the rain zero level', () => {
   expect(rainBars).toEqual([expect.objectContaining({ x: 10, y: 92, width: 10, height: 3 })]);
 });
 
-test('uses each observation timestamp’s precipitation level for its rain bar', () => {
+test.each([
+  [-2, 3],
+  [-25, -10],
+  [2, 10],
+])('draws weather rain from the bottom for temperatures %s to %s', (low, high) => {
+  mockCartesianChart.mockClear();
   mockRect.mockClear();
   const data = [
-    { epochtime: 500, temperature: -2, precipitation1h: null },
-    { epochtime: 400, temperature: -1, precipitation1h: 0 },
-    { epochtime: 300, temperature: 3, precipitation1h: 10 },
-    { epochtime: 200, temperature: 2, precipitation1h: 0.2 },
-    { epochtime: 100, temperature: 1, precipitation1h: 4 },
+    { epochtime: 500, temperature: low, precipitation1h: null },
+    { epochtime: 400, temperature: low, precipitation1h: 0 },
+    { epochtime: 300, temperature: high, precipitation1h: 10 },
+    { epochtime: 200, temperature: high, precipitation1h: 0.2 },
+    { epochtime: 100, temperature: low, precipitation1h: 4 },
   ] as unknown as ChartData;
   const prepared = prepareChartData(data, 'weather', true);
 
@@ -630,8 +682,12 @@ test('uses each observation timestamp’s precipitation level for its rain bar',
     { x: 17, color: 'rain-7' },
     { x: 27, color: 'rain-0' },
   ]);
-  // The mock scale maps temperature zero to y=90, above the chart bottom (y=100).
-  rainBars.forEach(({ y, height }) => expect(y + height).toBeCloseTo(90));
+  expect(mockCartesianChart.mock.calls[0][0].viewport).toEqual({ y: prepared.domain.y });
+  rainBars.forEach(({ y, height }) => expect(y + height).toBeCloseTo(100));
+  const rainMaximum = prepared.secondaryDomain?.y?.[1] ?? 1;
+  [4, 0.2, 10].forEach((amount, index) => {
+    expect(rainBars[index].height).toBeCloseTo(amount / rainMaximum * 80);
+  });
   expect(rainBars[3].height).toBe(0);
 });
 

@@ -63,22 +63,32 @@ test.each([0, 0.5, 5])('weather axes start at zero when the minimum temperature 
   expect(result.points[0].precipitation1h).toBe(0);
 });
 
-test('weather precipitation starts at zero while negative temperatures remain visible', () => {
+test.each([
+  [-3, -1, 'mm'],
+  [-30, -20, 'mm'],
+  [-3, 10, 'mm'],
+  [-3, -1, 'in'],
+])('weather rain starts at the bottom for temperatures %s to %s and unit %s', (low, high, unit) => {
+  configGet.mockReturnValue({
+    units: { temperature: 'C', precipitation: unit, wind: 'm/s', pressure: 'hPa' },
+  });
   const data = [
-    { epochtime: 100, temperature: -2, dewPoint: -3, precipitation1h: 2 },
-    { epochtime: 200, temperature: -1, dewPoint: -2, precipitation1h: 0 },
-    { epochtime: 300, temperature: -3, dewPoint: -4, precipitation1h: null },
+    { epochtime: 100, temperature: low, precipitation1h: 2 },
+    { epochtime: 200, temperature: high, precipitation1h: 0 },
+    { epochtime: 300, temperature: low, precipitation1h: null },
   ] as unknown as ChartData;
 
   const result = prepareChartData(data, 'weather', true);
+  const minimum = result.domain.y?.[0] ?? 0;
   const maximum = result.domain.y?.[1] ?? 0;
   const rainMaximum = result.secondaryDomain?.y?.[1] ?? 1;
 
-  expect(result.points[0].temperature).toBe(-2);
+  expect(result.points[0].temperature).toBe(low);
+  expect(result.points[1].temperature).toBe(high);
   expect(result.points[0].precipitation1h).toBeCloseTo(
-    (2 / rainMaximum) * maximum
+    minimum + ((result.precipitationValues[0] ?? 0) / rainMaximum) * (maximum - minimum)
   );
-  expect(result.points[1].precipitation1h).toBe(0);
+  expect(result.points[1].precipitation1h).toBe(minimum);
   expect(result.points[2].precipitation1h).toBeNull();
   expect(result.domain.y?.[0]).toBeLessThan(0);
   expect(maximum).toBeGreaterThan(0);

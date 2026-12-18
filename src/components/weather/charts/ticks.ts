@@ -101,3 +101,27 @@ export const getChartYTicks = (
     minimum + index * (maximum - minimum) / stepCount
   );
 };
+
+export const getWeatherYTicks = (
+  domain: ChartDomain,
+  secondaryDomain: ChartDomain,
+  maximumIntervals: number
+): number[] => {
+  const ticks = getChartYTicks(domain, 'weather');
+  const intervals = ticks.length - 1;
+  if (intervals <= 0 || !secondaryDomain.y) return ticks;
+
+  const rainStep = (secondaryDomain.y[1] - secondaryDomain.y[0]) / intervals;
+  const temperatureStep = (ticks[ticks.length - 1] - ticks[0]) / intervals;
+  let subdivisions = Math.max(1, Math.floor(maximumIntervals / intervals));
+  // Both axes and the grid share these positions; keep both scales whole.
+  while (subdivisions > 1 && (
+    !Number.isInteger(rainStep / subdivisions) ||
+    !Number.isInteger(temperatureStep / subdivisions)
+  )) subdivisions--;
+
+  const count = intervals * subdivisions;
+  return Array.from({ length: count + 1 }, (_, index) =>
+    ticks[0] + index * (ticks[ticks.length - 1] - ticks[0]) / count
+  );
+};

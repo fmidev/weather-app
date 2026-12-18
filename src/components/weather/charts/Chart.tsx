@@ -28,6 +28,7 @@ import ChartDataRenderer from './ChartDataRenderer';
 import ChartYAxis from './ChartYAxis';
 import ChartLegend from './Legend';
 import { CHART_HEIGHT, CHART_TOP_PADDING } from './layout';
+import { getWeatherYTicks } from './ticks';
 
 const mapStateToProps = (state: State) => ({
   clockType: selectClockType(state),
@@ -62,6 +63,8 @@ const Chart: React.FC<ChartProps> = ({
   const [scrollIndex, setScrollIndex] = useState(observation ? 480 : 0);
   const [leftTopPadding, setLeftTopPadding] = useState(CHART_TOP_PADDING);
   const [rightTopPadding, setRightTopPadding] = useState(0);
+  const [leftTickHeight, setLeftTickHeight] = useState(14);
+  const [rightTickHeight, setRightTickHeight] = useState(14);
   const topPadding = Math.max(CHART_TOP_PADDING, leftTopPadding, rightTopPadding);
   const chartHeight = CHART_HEIGHT + topPadding - CHART_TOP_PADDING;
   const [yScale, setYScale] = useState<{
@@ -137,6 +140,20 @@ const Chart: React.FC<ChartProps> = ({
     chartType === 'precipitation' &&
     prepared.points.every((point) => point.pop == null);
 
+  const yTickValues = useMemo(() => {
+    if (chartType !== 'weather' || !prepared.secondaryDomain || !yScale) return undefined;
+
+    const requestedSpan = Math.abs((domain.y?.[1] ?? 10) - (domain.y?.[0] ?? 0));
+    const scaleSpan = Math.abs(yScale.domain[1] - yScale.domain[0]);
+    const plotHeight = scaleSpan > 0
+      ? Math.abs(yScale.range[1] - yScale.range[0]) * requestedSpan / scaleSpan
+      : 0;
+    const maximumIntervals = Math.floor(
+      plotHeight / (Math.max(leftTickHeight, rightTickHeight) + 8)
+    );
+    return getWeatherYTicks(domain, prepared.secondaryDomain, maximumIntervals);
+  }, [chartType, domain, leftTickHeight, prepared.secondaryDomain, rightTickHeight, yScale]);
+
   const onYScaleChange = useCallback(
     (scaleDomain: [number, number], scaleRange: [number, number]) => {
       setYScale((previous) =>
@@ -186,9 +203,12 @@ const Chart: React.FC<ChartProps> = ({
         <ChartYAxis
           height={chartHeight}
           onTopPaddingChange={setLeftTopPadding}
+          onTickHeightChange={setLeftTickHeight}
+          yTickValues={yTickValues}
           chartType={chartType}
           domain={domain}
           yScale={yScale}
+          secondaryDomain={prepared.secondaryDomain}
           observation={observation}
           units={units}
           precipitationMaximum={prepared.precipitationMaximum}
@@ -211,6 +231,7 @@ const Chart: React.FC<ChartProps> = ({
             domain={domain}
             onYScaleChange={onYScaleChange}
             tickValues={tickValues}
+            yTickValues={yTickValues}
             width={Math.max(width, 1)}
             locale={i18n.language}
             clockType={clockType}
@@ -223,6 +244,8 @@ const Chart: React.FC<ChartProps> = ({
         <ChartYAxis
           height={chartHeight}
           onTopPaddingChange={setRightTopPadding}
+          onTickHeightChange={setRightTickHeight}
+          yTickValues={yTickValues}
           chartType={chartType}
           domain={domain}
           yScale={yScale}
