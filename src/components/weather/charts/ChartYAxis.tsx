@@ -103,7 +103,8 @@ const ChartYAxis: React.FC<Props> = ({
         onLayout={({ nativeEvent }) => setTitleHeight(
           PixelRatio.roundToNearestPixel(nativeEvent.layout.height)
         )}
-        style={[styles.title, right ? styles.rightTick : styles.leftTick, {
+        style={[styles.title, right ? styles.rightTick : styles.leftTick,
+          chartType === 'visCloud' && right && styles.cloudTitle, {
           color: colors.hourListText, fontSize: TITLE_FONT_SIZE,
         }]}>
         {title}
@@ -143,6 +144,7 @@ const ChartYAxis: React.FC<Props> = ({
 const styles = StyleSheet.create({
   axis: { width: 45 },
   title: { fontFamily: REGULAR_FONT, top: 0, width: '100%', position: 'absolute' },
+  cloudTitle: { left: -20, width: 65 },
   tick: { fontFamily: REGULAR_FONT, position: 'absolute', left: 0, right: 0 },
   leftTick: { textAlign: 'right' },
   rightTick: { textAlign: 'left' },
