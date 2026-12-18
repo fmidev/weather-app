@@ -31,7 +31,6 @@ jest.mock('@react-navigation/native', () => ({
         5: '#00aaff',
         6: '#0088dd',
         7: '#0066bb',
-        8: '#004499',
       },
     },
     dark: false,

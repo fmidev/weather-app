@@ -482,6 +482,12 @@
           "long": "Tasolla esitetään lämpötila 3h aika-askeleella seuraavasta alkavasta tunnista kolme päivää eteenpäin."
         }
       },
+      "snowDepth": {
+        "title": "Lumensyvyys",
+        "description": "Lumensyvyys senttimetreinä. Lumensyvyys on laskennallinen visualisointi, joka perustuu tiettyjen havaintoasemien mittauksiin. Alueita, joilla lunta on alle 1 cm, ei esitetä.",
+        "over": "yli {{value}} cm",
+        "layerInfo": "Tasolla esitetään havaittu lumensyvyys kerran vuorokaudessa."
+      },
       "timeseriesLayerInfo": "Sääennuste kartalla näyttää sääsymbolin ja lämpötilan lukuisille paikkakunnille ympäri maailman. Symbolia painamalla saa esille lisää säätietoa.",
       "markdownLoadingFailed": "Karttatason kuvauksen lataaminen epäonnistui."
     }

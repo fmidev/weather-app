@@ -40,8 +40,10 @@ import {
 import { updateSliderTime as updateSliderTimeAction } from '@store/map/actions';
 
 import {
+  floorToSliderStep,
   getSliderMaxUnix,
   getSliderMinUnix,
+  getSliderStepOffsetSeconds,
   getSliderStepSeconds,
 } from '@utils/map';
 
@@ -115,21 +117,26 @@ const TimeSlider: React.FC<TimeSliderProps> = ({
   const currentSliderTime = sliderMoment.formatDateTime('weekdayAbbreviation', locale)
       + ' ' + sliderMoment.formatDateTime('time', locale, clockType);
 
-  const { sliderStep, sliderTimes } = useMemo(() => {
+  const { sliderStep, sliderStepOffset, sliderTimes } = useMemo(() => {
     const minUnix = getSliderMinUnix(activeOverlayId, overlay);
     const maxUnix = getSliderMaxUnix(activeOverlayId, overlay);
     const step = getSliderStepSeconds(overlay?.step || 60);
+    const offset = getSliderStepOffsetSeconds(step, overlay);
 
     let times: number[] = [];
     if (maxUnix && minUnix) {
-      let curr = Math.floor(minUnix / step) * step;
+      let curr = floorToSliderStep(minUnix, step, offset);
       while (curr <= maxUnix) {
         times = times.concat(curr);
         curr += step;
       }
     }
 
-    return { sliderStep: step, sliderTimes: times.length > 1 ? times : [] };
+    return {
+      sliderStep: step,
+      sliderStepOffset: offset,
+      sliderTimes: times.length > 1 ? times : [],
+    };
   }, [activeOverlayId, overlay]);
 
   const stepWidth =
@@ -191,7 +198,10 @@ const TimeSlider: React.FC<TimeSliderProps> = ({
 
   const onLayout = () => {
     const now = moment().format('X');
-    const roundedNow = Math.floor(Number(now) / sliderStep) * sliderStep;
+    const roundedNow = Math.min(
+      floorToSliderStep(Number(now), sliderStep, sliderStepOffset),
+      sliderTimes[sliderTimes.length - 1] ?? Number(now)
+    );
     const i = sliderTimes.indexOf(roundedNow);
     if (i > 0 && sliderRef.current) {
       sliderRef.current.scrollTo({
@@ -204,6 +214,13 @@ const TimeSlider: React.FC<TimeSliderProps> = ({
   };
 
   const handleMomentumScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    // iOS also fires this after the animation's own non-animated scrollTo,
+    // with the offset clamped to the content end. Feeding that back would keep
+    // the animation from ever reaching the wrap-around point.
+    if (isAnimating) {
+      return;
+    }
+
     const {
       contentOffset: { x },
     } = e.nativeEvent;
@@ -232,15 +249,14 @@ const TimeSlider: React.FC<TimeSliderProps> = ({
   const resolveAndSetCurrentIndex = useCallback(
     (x: number) => {
       const index = Math.floor(x / stepWidth);
-      if (index >= 0 && index <= sliderTimes.length) {
-        if (index === sliderTimes.length) {
-          setCurrentIndex(index - 1);
-          if (isAnimating) {
-            setScrollIndex(0);
-          }
-        } else {
-          setCurrentIndex(index);
+      if (index < 0 || sliderTimes.length === 0) return;
+      if (index >= sliderTimes.length) {
+        setCurrentIndex(sliderTimes.length - 1);
+        if (isAnimating) {
+          setScrollIndex(0);
         }
+      } else {
+        setCurrentIndex(index);
       }
     },
     [sliderTimes, isAnimating, stepWidth]
@@ -352,6 +368,7 @@ const TimeSlider: React.FC<TimeSliderProps> = ({
                   isLast={index === sliderTimes.length - 1}
                   isObservation={item <= observationEndUnix}
                   clockType={clockType}
+                  locale={locale}
                 />
               ))}
             </ScrollView>

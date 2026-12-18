@@ -150,6 +150,34 @@ export const useHorizontalScrollEdges = (initialOffset = 0) => {
   return { scrollEdges, updateScrollEdges };
 };
 
+/** Vertical counterpart of useHorizontalScrollEdges. */
+export const useVerticalScrollEdges = (initialOffset = 0) => {
+  const { scrollEdges, updateScrollEdges } =
+    useHorizontalScrollEdges(initialOffset);
+  const updateVerticalScrollEdges = useCallback(
+    ({
+      height,
+      contentHeight,
+      offset,
+    }: {
+      height?: number;
+      contentHeight?: number;
+      offset?: number;
+    }) =>
+      updateScrollEdges({
+        ...(height !== undefined ? { width: height } : {}),
+        ...(contentHeight !== undefined ? { contentWidth: contentHeight } : {}),
+        ...(offset !== undefined ? { offset } : {}),
+      }),
+    [updateScrollEdges]
+  );
+
+  return {
+    scrollEdges: { top: scrollEdges.left, bottom: scrollEdges.right },
+    updateScrollEdges: updateVerticalScrollEdges,
+  };
+};
+
 /**
  * Attach both returned props to a native view to focus it once per screen entry.
  * Waits for the target's first layout and cancels pending focus on screen blur.

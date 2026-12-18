@@ -20,6 +20,7 @@ import {
   useAccessibilityLanguage,
   useDragAutoScroll,
   usesVerticalBarLayout,
+  useVerticalScrollEdges,
 } from '../../src/utils/hooks';
 
 let mockIsFocused = true;
@@ -666,5 +667,31 @@ describe('useDragAutoScroll', () => {
     advanceFrame();
     expect(view.scrollTo).not.toHaveBeenCalled();
     expect(frames.size).toBe(0);
+  });
+});
+
+describe('useVerticalScrollEdges', () => {
+  let edges: ReturnType<typeof useVerticalScrollEdges>;
+  const EdgesFixture = () => {
+    edges = useVerticalScrollEdges();
+    return null;
+  };
+
+  it('reports content above and below the visible area', () => {
+    render(<EdgesFixture />);
+    expect(edges.scrollEdges).toEqual({ top: false, bottom: false });
+
+    act(() => edges.updateScrollEdges({ height: 400, contentHeight: 380 }));
+    expect(edges.scrollEdges).toEqual({ top: false, bottom: false });
+
+    act(() => edges.updateScrollEdges({ contentHeight: 520 }));
+    expect(edges.scrollEdges).toEqual({ top: false, bottom: true });
+
+    act(() => edges.updateScrollEdges({ offset: 60 }));
+    expect(edges.scrollEdges).toEqual({ top: true, bottom: true });
+
+    // Overscroll past the end still counts as being at the bottom.
+    act(() => edges.updateScrollEdges({ offset: 140 }));
+    expect(edges.scrollEdges).toEqual({ top: true, bottom: false });
   });
 });

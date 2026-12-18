@@ -482,6 +482,12 @@
           "long": "Lagret visar temperatur med 3 timmars tidssteg från nästa timme och tre dagar framåt."
         }
       },
+      "snowDepth": {
+        "title": "Snödjup",
+        "description": "Snödjup i centimeter. Snödjupet är en beräknad visualisering som baseras på mätningar vid vissa observationsstationer. Områden med mindre än 1 cm snö visas inte.",
+        "over": "över {{value}} cm",
+        "layerInfo": "Lagret visar observerat snödjup en gång per dygn."
+      },
       "timeseriesLayerInfo": "Vädersymbolen och temperaturen på kartan visar väderprognosen på många orter runt om i världen. Genom att trycka på symbolen får man fram mer väderinformation.",
       "markdownLoadingFailed": "Laddning av kartlagrets beskrivning misslyckades."
     }

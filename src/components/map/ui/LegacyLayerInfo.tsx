@@ -15,6 +15,18 @@ import { State } from '@store/types';
 import { selectActiveOverlay } from '@store/map/selectors';
 import { REGULAR_FONT, BOLD_FONT } from '@assets/constants';
 
+// Snow depth classes in cm, matching the SmartMet snow depth product.
+// Less than 1 cm is not drawn. The class without max is open-ended.
+const SNOW_DEPTH_LEGEND: { min: number; max?: number; color: string }[] = [
+  { min: 1, max: 10, color: '#D9CCFF' },
+  { min: 10, max: 25, color: '#B9AAE1' },
+  { min: 25, max: 50, color: '#9988C3' },
+  { min: 50, max: 75, color: '#7A66A6' },
+  { min: 75, max: 100, color: '#5A4488' },
+  { min: 100, max: 125, color: '#3A226A' },
+  { min: 125, color: '#1B004D' },
+];
+
 const LegacyInfo: React.FC = () => {
   const { t } = useTranslation('map');
   const { colors, dark } = useTheme() as CustomTheme;
@@ -101,54 +113,15 @@ const LegacyInfo: React.FC = () => {
             </View>
             <View style={styles.rowWrapper}>
               <View style={[styles.row, styles.rainContainer]}>
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[1] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[2] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[3] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[4] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[5] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[6] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[7] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.rainBlock,
-                    { backgroundColor: colors.rain[8] },
-                  ]}
-                />
+                {Object.entries(colors.rain)
+                  .filter(([level, color]) => Number(level) > 0 && !!color)
+                  .map(([level, color]) => (
+                    <View
+                      key={level}
+                      testID={`rain-legend-block-${level}`}
+                      style={[styles.rainBlock, { backgroundColor: color }]}
+                    />
+                  ))}
               </View>
               <View style={styles.sheetTitle}>
                 <Text
@@ -375,6 +348,48 @@ const LegacyInfo: React.FC = () => {
           </View>
         )}
 
+        {layer?.legend?.hasSnowDepth && (
+          <View>
+            <View style={styles.withMarginBottom}>
+              <Text style={[styles.text, { color: colors.hourListText }]}>
+                {t('infoBottomSheet.snowDepth.layerInfo')}
+              </Text>
+            </View>
+            <View style={styles.sheetTitle}>
+              <Text style={[styles.title, { color: colors.text }]}>
+                {t('infoBottomSheet.snowDepth.title')}
+              </Text>
+            </View>
+            <View>
+              <Text style={[styles.text, { color: colors.hourListText }]}>
+                {t('infoBottomSheet.snowDepth.description')}
+              </Text>
+            </View>
+            <View style={styles.rowWrapper}>
+              <View style={styles.column}>
+                {SNOW_DEPTH_LEGEND.map(({ min, max, color }) => (
+                  <View
+                    key={min}
+                    testID={`snow-depth-legend-${min}`}
+                    style={[styles.row, styles.windArrowContainer]}>
+                    <View
+                      style={[
+                        styles.snowDepthBlock,
+                        { backgroundColor: color, borderColor: colors.border },
+                      ]}
+                    />
+                    <Text style={[styles.text, { color: colors.hourListText }]}>
+                      {max !== undefined
+                        ? `${min}–${max} cm`
+                        : t('infoBottomSheet.snowDepth.over', { value: min })}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+        )}
+
         {layerId === 7 && timeseriesEnabled && (
           <View>
             <Text style={[styles.text, { color: colors.hourListText }]}>
@@ -434,8 +449,15 @@ const styles = StyleSheet.create({
     marginRight: 10,
     minWidth: 30,
   },
+  snowDepthBlock: {
+    width: 30,
+    height: 16,
+    marginRight: 10,
+    borderRadius: 2,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   rainBlock: {
-    flexGrow: 1,
+    flex: 1,
     height: 8,
     margin: 1,
   },

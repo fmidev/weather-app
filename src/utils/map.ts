@@ -56,8 +56,39 @@ type WmsLayer = {
       }[];
 };
 
-const round = (unix: number, step: number): number =>
-  Math.floor(unix / step) * step;
+const DAY_SECONDS = 24 * 60 * 60;
+
+/** Slider time steps in minutes supported by the map time slider. */
+export const SLIDER_STEP_MINUTES = [5, 15, 30, 60, 180, 24 * 60];
+
+/**
+ * Offset in seconds of the slider time grid from the Unix epoch grid.
+ *
+ * Steps shorter than a day are aligned to the epoch grid. Daily steps are
+ * aligned to the layer's own data times (e.g. 06 UTC for daily observations),
+ * using the latest observation time or the first forecast time as the anchor.
+ */
+export const getSliderStepOffsetSeconds = (
+  stepSeconds: number,
+  overlay: MapOverlay | undefined
+): number => {
+  if (stepSeconds < DAY_SECONDS || !overlay) return 0;
+  const anchor = overlay.observation?.end ?? overlay.forecast?.start;
+  const anchorUnix =
+    typeof anchor === 'string' ? Date.parse(anchor) / 1000 : Number.NaN;
+  if (!Number.isFinite(anchorUnix)) return 0;
+  return ((anchorUnix % stepSeconds) + stepSeconds) % stepSeconds;
+};
+
+/** Rounds unix time down to the slider grid defined by step and offset. */
+export const floorToSliderStep = (
+  unix: number,
+  step: number,
+  offset = 0
+): number => Math.floor((unix - offset) / step) * step + offset;
+
+const ceilToSliderStep = (unix: number, step: number, offset = 0): number =>
+  Math.ceil((unix - offset) / step) * step + offset;
 
 export const getSliderMinUnix = (
   layerId: number | undefined,
@@ -69,8 +100,9 @@ export const getSliderMinUnix = (
   if (!layerId || !layer) return 0;
   const { times } = layer;
   const stepSeconds = getSliderStepSeconds(times.timeStep);
+  const offset = getSliderStepOffsetSeconds(stepSeconds, overlay);
 
-  reference = Math.ceil(reference / stepSeconds) * stepSeconds;
+  reference = ceilToSliderStep(reference, stepSeconds, offset);
 
   if (!overlay || !overlay.observation) return reference;
   const { observation } = overlay;
@@ -78,7 +110,7 @@ export const getSliderMinUnix = (
   const observationEnd = moment(observation?.end).unix();
 
   if (observationEnd < reference) {
-    reference = Math.ceil(observationEnd / stepSeconds) * stepSeconds;
+    reference = ceilToSliderStep(observationEnd, stepSeconds, offset);
   }
 
   if (!times.observation) return reference;
@@ -86,7 +118,9 @@ export const getSliderMinUnix = (
   const steps = times.observation - 1;
   const min = reference - steps * stepSeconds;
 
-  return min < observationStart ? observationStart : round(min, stepSeconds);
+  return min < observationStart
+    ? observationStart
+    : floorToSliderStep(min, stepSeconds, offset);
 };
 
 export const getSliderMaxUnix = (
@@ -109,13 +143,16 @@ export const getSliderMaxUnix = (
   if (!times.forecast) return reference;
 
   const stepSeconds = getSliderStepSeconds(times.timeStep);
+  const offset = getSliderStepOffsetSeconds(stepSeconds, overlay);
   const steps = times.forecast;
   const max = reference + steps * stepSeconds;
-  return max > forecastEnd ? forecastEnd : round(max, stepSeconds);
+  return max > forecastEnd
+    ? forecastEnd
+    : floorToSliderStep(max, stepSeconds, offset);
 };
 
 export const getSliderStepSeconds = (sliderStep: number): number =>
-  ([5, 15, 30, 60, 180].includes(sliderStep) ? sliderStep : 15) * 60;
+  (SLIDER_STEP_MINUTES.includes(sliderStep) ? sliderStep : 15) * 60;
 
 export const getOverlayData = async (
   activeOverlay: number,

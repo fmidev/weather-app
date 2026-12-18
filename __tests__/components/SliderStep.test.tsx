@@ -66,4 +66,23 @@ describe('SliderStep', () => {
     const mergedContainerStyle = Object.assign({}, ...containerStyles);
     expect(mergedContainerStyle.marginRight).toBe(159);
   });
+
+  it('labels daily steps with the weekday instead of the hour', () => {
+    const { getByText, queryByText } = render(
+      <SliderStep
+        clockType={24}
+        locale="en"
+        index={1}
+        isLast={false}
+        isObservation
+        item={Date.parse('2026-12-03T06:00:00Z') / 1000}
+        sliderWidth={300}
+        step={24 * 3600}
+        stepWidth={60}
+      />
+    );
+
+    expect(getByText('Thu')).toBeTruthy();
+    expect(queryByText('08')).toBeNull();
+  });
 });

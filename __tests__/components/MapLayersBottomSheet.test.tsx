@@ -1,7 +1,7 @@
 import React from 'react';
 import type { ReactTestInstance } from 'react-test-renderer';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 
 import MapLayersBottomSheet from '../../src/components/map/sheets/MapLayersBottomSheet';
@@ -94,6 +94,14 @@ jest.mock('@components/map/ui/LayerSelector', () => ({
   },
 }));
 
+jest.mock('@assets/Icon', () => ({
+  __esModule: true,
+  default: ({ name }: any) => {
+    const { Text: MockText } = require('react-native');
+    return <MockText testID={`icon-${name}`}>{name}</MockText>;
+  },
+}));
+
 const createStore = (state: any) => ({
   getState: () => state,
   dispatch: jest.fn(),
@@ -137,7 +145,7 @@ describe('MapLayersBottomSheet', () => {
     });
 
     const onClose = jest.fn();
-    const { getByText, getByTestId, getByA11yLabel, toJSON } = render(
+    const { getByText, getByTestId, getByA11yLabel } = render(
       <Provider store={store as any}>
         <MapLayersBottomSheet onClose={onClose} />
       </Provider>
@@ -151,11 +159,9 @@ describe('MapLayersBottomSheet', () => {
     expect(getByTestId('layer-selector')).toBeTruthy();
     expect(getByA11yLabel('Close map layers')).toBeTruthy();
 
-    const tree = toJSON() as any;
-    const styleArray = Array.isArray(tree.props.style)
-      ? tree.props.style
-      : [tree.props.style];
-    const mergedStyle = Object.assign({}, ...styleArray);
+    const mergedStyle = StyleSheet.flatten(
+      getByTestId('map_layers_bottom_sheet').props.style
+    );
 
     expect(mergedStyle.paddingLeft).toBe(6);
     expect(mergedStyle.paddingRight).toBe(4);
@@ -214,19 +220,15 @@ describe('MapLayersBottomSheet', () => {
       },
     });
 
-    const { getByTestId, toJSON } = render(
+    const { getByTestId } = render(
       <Provider store={store as any}>
         <MapLayersBottomSheet onClose={() => {}} />
       </Provider>
     );
 
-    expect(getByTestId('map_layers_bottom_sheet')).toBeTruthy();
-
-    const tree = toJSON() as any;
-    const styleArray = Array.isArray(tree.props.style)
-      ? tree.props.style
-      : [tree.props.style];
-    const mergedStyle = Object.assign({}, ...styleArray);
+    const mergedStyle = StyleSheet.flatten(
+      getByTestId('map_layers_bottom_sheet').props.style
+    );
 
     expect(mergedStyle.paddingTop).toBe(12);
   });
@@ -252,5 +254,48 @@ describe('MapLayersBottomSheet', () => {
       const layersHeaderStyle = parentViewStyle(getByText('Map layers'));
       expect(layersHeaderStyle.minHeight).toBeGreaterThanOrEqual(closeStyle.top + 44);
     }
+  });
+  it('shows a bottom fade only while more content is below', () => {
+    const store = createStore({
+      mock: {
+        activeOverlay: 3,
+        mapLayers: { location: true, weather: true, radar: false },
+        animationSpeed: 50,
+      },
+    });
+
+    const { getByTestId, queryByTestId } = render(
+      <Provider store={store as any}>
+        <MapLayersBottomSheet onClose={() => {}} />
+      </Provider>
+    );
+    const scrollView = getByTestId('map_layers_bottom_sheet');
+    const fadeID = 'map_layers_bottom_sheet-bottom-fade';
+
+    act(() => {
+      fireEvent(scrollView, 'layout', {
+        nativeEvent: { layout: { height: 400 } },
+      });
+      fireEvent(scrollView, 'contentSizeChange', 390, 380);
+    });
+    expect(queryByTestId(fadeID)).toBeNull();
+
+    act(() => {
+      fireEvent(scrollView, 'contentSizeChange', 390, 520);
+    });
+    const fade = getByTestId(fadeID);
+    expect(fade.props.pointerEvents).toBe('none');
+    expect(fade.props.accessibilityElementsHidden).toBe(true);
+
+    act(() => {
+      fireEvent.scroll(scrollView, {
+        nativeEvent: {
+          layoutMeasurement: { height: 400 },
+          contentSize: { height: 520 },
+          contentOffset: { y: 120 },
+        },
+      });
+    });
+    expect(queryByTestId(fadeID)).toBeNull();
   });
 });

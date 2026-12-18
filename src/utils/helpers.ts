@@ -200,17 +200,15 @@ export const getPrecipitationLevel = (
   amount: number,
   unit = 'mm'
 ): keyof Rain => {
-  if (amount >= converter(unit, 0.1) && amount < converter(unit, 0.15))
+  if (amount >= converter(unit, 0.1) && amount < converter(unit, 0.2))
     return 1;
-  if (amount >= converter(unit, 0.15) && amount < converter(unit, 0.3))
-    return 2;
-  if (amount >= converter(unit, 0.3) && amount < converter(unit, 0.5)) return 3;
-  if (amount >= converter(unit, 0.5) && amount < converter(unit, 1.0)) return 4;
-  if (amount >= converter(unit, 1.0) && amount < converter(unit, 2.0)) return 5;
-  if (amount >= converter(unit, 2.0) && amount < converter(unit, 5.0)) return 6;
+  if (amount >= converter(unit, 0.2) && amount < converter(unit, 0.5)) return 2;
+  if (amount >= converter(unit, 0.5) && amount < converter(unit, 1.0)) return 3;
+  if (amount >= converter(unit, 1.0) && amount < converter(unit, 2.0)) return 4;
+  if (amount >= converter(unit, 2.0) && amount < converter(unit, 5.0)) return 5;
   if (amount >= converter(unit, 5.0) && amount < converter(unit, 10.0))
-    return 7;
-  if (amount >= converter(unit, 10.0)) return 8;
+    return 6;
+  if (amount >= converter(unit, 10.0)) return 7;
 
   return 0;
 };

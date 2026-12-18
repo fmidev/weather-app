@@ -16,6 +16,7 @@ import {
   convertValueToUnitPrecision,
   getFeelsLikeIconName,
   getGeolocation,
+  getPrecipitationLevel,
   getSeveritiesForDays,
   getSeveritiesForTimePeriod,
 } from '../../src/utils/helpers';
@@ -532,5 +533,28 @@ describe('helpers getSeveritiesForDays', () => {
     ];
 
     expect(getSeveritiesForDays(warnings, [date], timezone)).toEqual([[1, 2, 3, 1]]);
+  });
+});
+
+describe('getPrecipitationLevel', () => {
+  it.each([
+    [0, 0],
+    [0.09, 0],
+    [0.1, 1],
+    [0.19, 1],
+    [0.2, 2],
+    [0.49, 2],
+    [0.5, 3],
+    [0.99, 3],
+    [1.0, 4],
+    [1.99, 4],
+    [2.0, 5],
+    [4.99, 5],
+    [5.0, 6],
+    [9.99, 6],
+    [10.0, 7],
+    [42, 7],
+  ])('maps %p mm to level %p', (amount, level) => {
+    expect(getPrecipitationLevel(amount)).toBe(level);
   });
 });
