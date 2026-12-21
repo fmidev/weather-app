@@ -106,6 +106,9 @@ describe('chart utils', () => {
     });
 
     it('aligns secondary weather chart domain to temperature tick count', () => {
+      expect(secondaryYDomainForWeatherChart([0], { y: [0, 10] })).toEqual({
+        y: [0, 5],
+      });
       expect(
         secondaryYDomainForWeatherChart([1.2, 6.1], { y: [-10, 20] })
       ).toEqual({ y: [0, 12] });

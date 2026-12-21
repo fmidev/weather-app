@@ -5,6 +5,31 @@ import {
   getChartYTicks,
   getWeatherYTicks,
 } from '@components/weather/charts/ticks';
+import { secondaryYDomainForWeatherChart } from '@utils/chart';
+
+test.each([
+  { y: [0, 10], temperatures: [0, 2, 4, 6, 8, 10] },
+  { y: [0, 5], temperatures: [0, 1, 2, 3, 4, 5] },
+])('uses denser whole weather ticks for $y', ({ y, temperatures }) => {
+  const domain = { y: y as [number, number] };
+  const secondaryDomain = secondaryYDomainForWeatherChart([0], domain);
+
+  expect(getChartYTicks(domain, 'weather')).toEqual(temperatures);
+  expect(secondaryDomain.y).toEqual([0, 5]);
+  expect(getWeatherYTicks(domain, secondaryDomain, 6)).toEqual(temperatures);
+});
+
+test('adds whole ticks around freezing by aligning the narrow weather domain', () => {
+  const domain = alignTemperatureDomain({ y: [-5, 5] }, 'weather');
+  const secondaryDomain = secondaryYDomainForWeatherChart([0.1], domain);
+
+  expect(domain.y).toEqual([-6, 6]);
+  expect(alignTemperatureDomain(domain, 'weather')).toEqual(domain);
+  expect(secondaryDomain.y).toEqual([0, 6]);
+  expect(getWeatherYTicks(domain, secondaryDomain, 6)).toEqual([-6, -4, -2, 0, 2, 4, 6]);
+  expect(getWeatherYTicks(domain, secondaryDomain, 4)).toEqual([-6, 0, 6]);
+  expect(getWeatherYTicks(domain, secondaryDomain, 1)).toEqual([-6, 0, 6]);
+});
 
 test('adds one-mm weather ticks when they fit between the shared grid lines', () => {
   expect(getWeatherYTicks({ y: [-30, 10] }, { y: [0, 8] }, 9))

@@ -30,6 +30,9 @@ jest.mock('@utils/chart', () => ({
 afterEach(() => jest.restoreAllMocks());
 
 test.each([
+  { domain: [-6, 6], rain: [0.1], labels: ['6', '5', '4', '3', '2', '1', '0'] },
+  { domain: [0, 10], rain: [0], labels: ['5', '4', '3', '2', '1', '0'] },
+  { domain: [0, 5], rain: [0], labels: ['5', '4', '3', '2', '1', '0'] },
   { domain: [-5, 10], rain: [0], labels: ['6', '4', '2', '0'] },
   { domain: [-5, 20], rain: [0.2], labels: ['5', '4', '3', '2', '1', '0'] },
   { domain: [-30, 10], rain: [2], labels: ['8', '7', '6', '5', '4', '3', '2', '1', '0'] },
