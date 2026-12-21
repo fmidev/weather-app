@@ -21,6 +21,7 @@ import {
   useNavigationContainerRef,
 } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { HeaderBackButton } from '@react-navigation/elements';
 import {
@@ -129,6 +130,7 @@ const Navigator: React.FC<Props> = ({
   fetchAnnouncements,
 }) => {
   const isRunningOnMac = useIsRunningOnMac();
+  const { bottom } = useSafeAreaInsets();
   const verticalBarLayout = usesVerticalBarLayout();
   const store = useStore<State>();
   const isPlatformDetectionComplete = useIsPlatformDetectionComplete();
@@ -560,14 +562,13 @@ const Navigator: React.FC<Props> = ({
   );
 
   const tabBarStyle = useMemo(() => {
-    if (
-      (Platform.OS === 'android' && Platform.Version < 35) ||
-      isRunningOnMac
-    ) {
-      return { height: 70 };
+    if (Platform.OS === 'android' && Platform.Version < 35) {
+      // The total height includes React Navigation's bottom safe area padding.
+      return { height: 70 + bottom };
     }
+    if (isRunningOnMac) return { height: 70 };
     return {};
-  }, [isRunningOnMac]);
+  }, [bottom, isRunningOnMac]);
 
   if (!ready || !theme) {
     return null;
