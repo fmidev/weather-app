@@ -64,6 +64,49 @@ test('expands a wider temperature domain to whole tick intervals', () => {
   expect(getChartYTicks(domain, 'weather')).toEqual([-10, 0, 10, 20, 30]);
 });
 
+test.each(['weather', 'temperature'] as const)(
+  'stabilizes the %s domain when alignment increases the tick step', (chartType) => {
+    const domain = alignTemperatureDomain({ y: [-24, 34] }, chartType);
+
+    expect(domain.y).toEqual([-40, 40]);
+    expect(alignTemperatureDomain(domain, chartType)).toEqual(domain);
+    expect(getChartYTicks(domain, chartType)).toEqual([-40, -20, 0, 20, 40]);
+  }
+);
+
+test.each([1, 3, 4, 6, 9])(
+  'keeps whole rain labels starting at zero after alignment with %i intervals',
+  (maximumIntervals) => {
+    // chartYDomain pads observations spanning -24 to 34 to this range.
+    const domain = alignTemperatureDomain({ y: [-25, 35] }, 'weather');
+    const secondaryDomain = secondaryYDomainForWeatherChart([0.1], domain);
+    const ticks = getWeatherYTicks(domain, secondaryDomain, maximumIntervals);
+    const [minimum, maximum] = domain.y!;
+    const [rainMinimum, rainMaximum] = secondaryDomain.y!;
+    const rainLabels = ticks.map((tick) =>
+      rainMinimum + (tick - minimum) / (maximum - minimum) * (rainMaximum - rainMinimum)
+    );
+
+    expect(secondaryDomain.y).toEqual([0, 8]);
+    expect(ticks[0]).toBe(minimum);
+    expect(ticks[ticks.length - 1]).toBe(maximum);
+    expect(ticks).toContain(0);
+    expect(ticks.every(Number.isInteger)).toBe(true);
+    expect(rainLabels[0]).toBe(0);
+    expect(rainLabels[rainLabels.length - 1]).toBe(rainMaximum);
+    expect(rainLabels.every(Number.isInteger)).toBe(true);
+  }
+);
+
+test.each([[NaN, 10], [0, Infinity], [10, 5]])(
+  'preserves an invalid domain [%s, %s] without attempting alignment', (minimum, maximum) => {
+    const domain = { y: [minimum, maximum] as [number, number] };
+
+    expect(alignTemperatureDomain(domain, 'weather')).toBe(domain);
+    expect(alignTemperatureDomain(domain, 'temperature')).toBe(domain);
+  }
+);
+
 test('weather charts keep room above zero for rain even when all temperatures are negative', () => {
   const domain = alignTemperatureDomain({ y: [-20, -5] }, 'weather');
 

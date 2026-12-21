@@ -20,15 +20,21 @@ export const alignTemperatureDomain = (
   chartType: ChartType
 ): ChartDomain => {
   if (!['temperature', 'weather'].includes(chartType) || !domain.y) return domain;
+  if (!domain.y.every(Number.isFinite) || domain.y[1] < domain.y[0]) return domain;
 
   const minimum = chartType === 'weather' ? Math.min(0, domain.y[0]) : domain.y[0];
   const maximum = chartType === 'weather' ? Math.max(5, domain.y[1]) : domain.y[1];
-  const step = (chartType === 'weather' ? narrowWeatherStep(maximum - minimum) : undefined)
-    ?? fiveBasedStep(maximum - minimum);
-  return {
-    ...domain,
-    y: [Math.floor(minimum / step) * step, Math.ceil(maximum / step) * step],
-  };
+  const stepForRange = (range: number): number =>
+    (chartType === 'weather' ? narrowWeatherStep(range) : undefined) ?? fiveBasedStep(range);
+  let step = stepForRange(maximum - minimum);
+  // Rounding can widen the domain enough to require a larger tick step.
+  while (true) {
+    const lower = Math.floor(minimum / step) * step;
+    const upper = Math.ceil(maximum / step) * step;
+    const nextStep = stepForRange(upper - lower);
+    if (nextStep === step) return { ...domain, y: [lower, upper] };
+    step = nextStep;
+  }
 };
 
 export const alignWindDomain = (
