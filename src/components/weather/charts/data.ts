@@ -110,13 +110,14 @@ export const prepareChartData = (
       };
     }
     if (chartType === 'weather') {
+      const minimum = yDomain.y?.[0] ?? 0;
       const maximum = yDomain.y?.[1] ?? 1;
       const divider = secondaryDomain?.y?.[1] ?? 1;
       return {
         ...point,
         precipitation1h: point.precipitation1h == null
           ? null
-          : (point.precipitation1h / divider) * maximum,
+          : minimum + (point.precipitation1h / divider) * (maximum - minimum),
       };
     }
     if (chartType === 'daily') {

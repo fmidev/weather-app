@@ -4,6 +4,7 @@ import {
   ChartMinMax,
   ChartType,
 } from '@components/weather/charts/types';
+import { getChartYTicks } from '@components/weather/charts/ticks';
 import { Config } from '@config';
 import { ClockType, UnitMap } from '@store/settings/types';
 import moment from 'moment';
@@ -76,26 +77,24 @@ export const secondaryYDomainForWeatherChart = (
   minMax: ChartMinMax,
   temperatureDomain: ChartDomain
 ): ChartDomain => {
-  if (!temperatureDomain.y) {
+  if (!temperatureDomain.y ||
+    !temperatureDomain.y.every(Number.isFinite) ||
+    temperatureDomain.y[1] <= temperatureDomain.y[0]) {
     return { y: [0, 10] };
   }
 
   const values: number[] = minMax.filter(
     (v): v is number => typeof v === 'number' && Number.isFinite(v)
   );
-  const tickCount = calculateTemperatureTickCount(temperatureDomain);
+  const intervalCount = getChartYTicks(temperatureDomain, 'weather').length - 1;
 
-  if (values.length === 0 || !Number.isFinite(tickCount) || tickCount <= 0) {
+  if (intervalCount <= 0) {
     return { y: [0, 10] };
   }
 
-  let max = Math.ceil(Math.max(...values));
-
-  while (max < 5 || max % tickCount !== 0) {
-    max++;
-  }
-
-  return { y: [0, max - 1] };
+  const maximum = values.length === 0 ? 10 : Math.max(5, ...values);
+  // Each shared grid interval must represent a whole precipitation amount.
+  return { y: [0, Math.ceil(maximum / intervalCount) * intervalCount] };
 };
 
 export const calculateTemperatureTickCount = (

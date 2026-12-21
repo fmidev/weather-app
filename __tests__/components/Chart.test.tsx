@@ -29,9 +29,10 @@ jest.mock('@utils/chart', () => ({
 
 jest.mock('@components/weather/charts/data', () => ({
   limitUvForecast: (data: unknown[]) => data,
-  prepareChartData: () => ({
+  prepareChartData: (_data: unknown, chartType: string) => ({
     points: [{ x: 1000, temperature: 2 }],
-    domain: { y: [0, 10] },
+    domain: { y: chartType === 'weather' ? [-30, 10] : [0, 10] },
+    secondaryDomain: chartType === 'weather' ? { y: [0, 8] } : undefined,
     precipitationMaximum: 0,
     precipitationValues: [null],
   }),
@@ -61,6 +62,32 @@ const baseProps = {
 };
 
 afterEach(() => jest.restoreAllMocks());
+
+test('shares whole weather ticks between both axes and the grid, including after text resizing', () => {
+  const view = render(<Chart {...baseProps} chartType="weather" observation />);
+  // The rounded scale extends beyond the requested -30...10 viewport, whose height is 200.
+  act(() => view.UNSAFE_getByType(ChartDataRenderer).props.onYScaleChange([20, -40], [-50, 250]));
+
+  const expectSharedTicks = (expected: number[]) => {
+    const renderer = view.UNSAFE_getByType(ChartDataRenderer).props;
+    expect(renderer.yTickValues).toEqual(expected);
+    view.UNSAFE_getAllByType(ChartYAxis).forEach((axis) => {
+      expect(axis.props.yTickValues).toBe(renderer.yTickValues);
+      expect(axis.props.secondaryDomain).toEqual({ y: [0, 8] });
+    });
+  };
+  expectSharedTicks([-30, -25, -20, -15, -10, -5, 0, 5, 10]);
+
+  // Either axis can require more room; both axes and the grid must adapt together.
+  act(() => view.UNSAFE_getAllByType(ChartYAxis)[0].props.onTickHeightChange(20));
+  expectSharedTicks([-30, -20, -10, 0, 10]);
+  act(() => {
+    const axes = view.UNSAFE_getAllByType(ChartYAxis);
+    axes[0].props.onTickHeightChange(14);
+    axes[1].props.onTickHeightChange(20);
+  });
+  expectSharedTicks([-30, -20, -10, 0, 10]);
+});
 
 test('shares the larger axis title space and preserves the chart drawing height', () => {
   const view = render(<Chart {...baseProps} />);

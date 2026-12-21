@@ -3,7 +3,52 @@ import {
   alignTemperatureDomain,
   alignWindDomain,
   getChartYTicks,
+  getWeatherYTicks,
 } from '@components/weather/charts/ticks';
+import { secondaryYDomainForWeatherChart } from '@utils/chart';
+
+test.each([
+  { y: [0, 10], temperatures: [0, 2, 4, 6, 8, 10] },
+  { y: [0, 5], temperatures: [0, 1, 2, 3, 4, 5] },
+])('uses denser whole weather ticks for $y', ({ y, temperatures }) => {
+  const domain = { y: y as [number, number] };
+  const secondaryDomain = secondaryYDomainForWeatherChart([0], domain);
+
+  expect(getChartYTicks(domain, 'weather')).toEqual(temperatures);
+  expect(secondaryDomain.y).toEqual([0, 5]);
+  expect(getWeatherYTicks(domain, secondaryDomain, 6)).toEqual(temperatures);
+});
+
+test('adds whole ticks around freezing by aligning the narrow weather domain', () => {
+  const domain = alignTemperatureDomain({ y: [-5, 5] }, 'weather');
+  const secondaryDomain = secondaryYDomainForWeatherChart([0.1], domain);
+
+  expect(domain.y).toEqual([-6, 6]);
+  expect(alignTemperatureDomain(domain, 'weather')).toEqual(domain);
+  expect(secondaryDomain.y).toEqual([0, 6]);
+  expect(getWeatherYTicks(domain, secondaryDomain, 6)).toEqual([-6, -4, -2, 0, 2, 4, 6]);
+  expect(getWeatherYTicks(domain, secondaryDomain, 4)).toEqual([-6, 0, 6]);
+  expect(getWeatherYTicks(domain, secondaryDomain, 1)).toEqual([-6, 0, 6]);
+});
+
+test('adds one-mm weather ticks when they fit between the shared grid lines', () => {
+  expect(getWeatherYTicks({ y: [-30, 10] }, { y: [0, 8] }, 9))
+    .toEqual([-30, -25, -20, -15, -10, -5, 0, 5, 10]);
+  expect(getWeatherYTicks({ y: [-30, 10] }, { y: [0, 8] }, 4))
+    .toEqual([-30, -20, -10, 0, 10]);
+});
+
+test('keeps whole precipitation steps for larger amounts and limited label space', () => {
+  expect(getWeatherYTicks({ y: [-5, 10] }, { y: [0, 27] }, 9))
+    .toEqual([-5, 0, 5, 10]);
+  expect(getWeatherYTicks({ y: [-5, 10] }, { y: [0, 27] }, 6))
+    .toEqual([-5, 0, 5, 10]);
+});
+
+test('avoids fractional temperatures when denser precipitation labels would require them', () => {
+  expect(getWeatherYTicks({ y: [-5, 10] }, { y: [0, 6] }, 9))
+    .toEqual([-5, 0, 5, 10]);
+});
 
 test('includes the freezing point in evenly spaced temperature ticks', () => {
   const domain = alignTemperatureDomain({ y: [-5, 15] }, 'temperature');
@@ -18,6 +63,49 @@ test('expands a wider temperature domain to whole tick intervals', () => {
   expect(domain.y).toEqual([-10, 30]);
   expect(getChartYTicks(domain, 'weather')).toEqual([-10, 0, 10, 20, 30]);
 });
+
+test.each(['weather', 'temperature'] as const)(
+  'stabilizes the %s domain when alignment increases the tick step', (chartType) => {
+    const domain = alignTemperatureDomain({ y: [-24, 34] }, chartType);
+
+    expect(domain.y).toEqual([-40, 40]);
+    expect(alignTemperatureDomain(domain, chartType)).toEqual(domain);
+    expect(getChartYTicks(domain, chartType)).toEqual([-40, -20, 0, 20, 40]);
+  }
+);
+
+test.each([1, 3, 4, 6, 9])(
+  'keeps whole rain labels starting at zero after alignment with %i intervals',
+  (maximumIntervals) => {
+    // chartYDomain pads observations spanning -24 to 34 to this range.
+    const domain = alignTemperatureDomain({ y: [-25, 35] }, 'weather');
+    const secondaryDomain = secondaryYDomainForWeatherChart([0.1], domain);
+    const ticks = getWeatherYTicks(domain, secondaryDomain, maximumIntervals);
+    const [minimum, maximum] = domain.y!;
+    const [rainMinimum, rainMaximum] = secondaryDomain.y!;
+    const rainLabels = ticks.map((tick) =>
+      rainMinimum + (tick - minimum) / (maximum - minimum) * (rainMaximum - rainMinimum)
+    );
+
+    expect(secondaryDomain.y).toEqual([0, 8]);
+    expect(ticks[0]).toBe(minimum);
+    expect(ticks[ticks.length - 1]).toBe(maximum);
+    expect(ticks).toContain(0);
+    expect(ticks.every(Number.isInteger)).toBe(true);
+    expect(rainLabels[0]).toBe(0);
+    expect(rainLabels[rainLabels.length - 1]).toBe(rainMaximum);
+    expect(rainLabels.every(Number.isInteger)).toBe(true);
+  }
+);
+
+test.each([[NaN, 10], [0, Infinity], [10, 5]])(
+  'preserves an invalid domain [%s, %s] without attempting alignment', (minimum, maximum) => {
+    const domain = { y: [minimum, maximum] as [number, number] };
+
+    expect(alignTemperatureDomain(domain, 'weather')).toBe(domain);
+    expect(alignTemperatureDomain(domain, 'temperature')).toBe(domain);
+  }
+);
 
 test('weather charts keep room above zero for rain even when all temperatures are negative', () => {
   const domain = alignTemperatureDomain({ y: [-20, -5] }, 'weather');

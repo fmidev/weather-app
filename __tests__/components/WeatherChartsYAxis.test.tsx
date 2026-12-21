@@ -5,6 +5,8 @@ import { fireEvent, render } from '@testing-library/react-native';
 
 import ChartYAxis from '@components/weather/charts/ChartYAxis';
 import { MacContentSizeProvider } from '@components/common/MacContentSizeContext';
+import { secondaryYDomainForWeatherChart } from '@utils/chart';
+import { getWeatherYTicks } from '@components/weather/charts/ticks';
 
 jest.mock('@config', () => ({
   Config: { get: () => ({ units: { precipitation: 'mm', pressure: 'hPa' } }) },
@@ -20,11 +22,70 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@utils/chart', () => ({
+  ...jest.requireActual('@utils/chart'),
   chartYLabelText: (type: string) => type === 'visCloud'
     ? ['km', 'weather:charts:totalCloudCover'] : ['°C', 'mm'],
 }));
 
 afterEach(() => jest.restoreAllMocks());
+
+test.each([
+  { domain: [-6, 6], rain: [0.1], labels: ['6', '5', '4', '3', '2', '1', '0'] },
+  { domain: [0, 10], rain: [0], labels: ['5', '4', '3', '2', '1', '0'] },
+  { domain: [0, 5], rain: [0], labels: ['5', '4', '3', '2', '1', '0'] },
+  { domain: [-5, 10], rain: [0], labels: ['6', '4', '2', '0'] },
+  { domain: [-5, 20], rain: [0.2], labels: ['5', '4', '3', '2', '1', '0'] },
+  { domain: [-30, 10], rain: [2], labels: ['8', '7', '6', '5', '4', '3', '2', '1', '0'] },
+  { domain: [-100, 100], rain: [21], labels: ['24', '21', '18', '15', '12', '9', '6', '3', '0'] },
+  { domain: [-5, 10], rain: [25.5], labels: ['27', '18', '9', '0'] },
+  { domain: [-5, 10], rain: [], labels: ['12', '8', '4', '0'] },
+])('aligns whole labels on both weather axes for $domain with rain $rain', ({ domain, rain, labels }) => {
+  const y = domain as [number, number];
+  const secondaryDomain = secondaryYDomainForWeatherChart(rain, { y });
+  const props = {
+    chartType: 'weather' as const,
+    domain: { y },
+    secondaryDomain,
+    yTickValues: getWeatherYTicks({ y }, secondaryDomain, 9),
+    yScale: { domain: y, range: [250, 50] as [number, number] },
+    observation: true,
+    precipitationMaximum: 5,
+  };
+  const view = render(<ChartYAxis {...props} right />);
+  const temperature = render(<ChartYAxis {...props} />);
+
+  const rainLabels = view.getAllByText(/^\d+(?:\.\d+)?$/);
+  const temperatureLabels = temperature.getAllByText(/^-?\d+(?:\.\d+)?$/);
+  expect(rainLabels.map((tick) => tick.props.children)).toEqual(labels);
+  expect(temperatureLabels).toHaveLength(rainLabels.length);
+  temperatureLabels.forEach((label, index) => {
+    expect(Number.isInteger(Number(label.props.children))).toBe(true);
+    expect(StyleSheet.flatten(label.props.style).top)
+      .toBe(StyleSheet.flatten(rainLabels[index].props.style).top);
+  });
+  const zeroStyle = StyleSheet.flatten(view.getByText('0').props.style);
+  expect(zeroStyle.top + zeroStyle.fontSize / 2).toBe(250);
+});
+
+test('reports tick height changes for the shared weather axis layout', () => {
+  const onTickHeightChange = jest.fn();
+  const view = render(
+    <ChartYAxis
+      chartType="weather"
+      domain={{ y: [-30, 10] }}
+      secondaryDomain={{ y: [0, 8] }}
+      yScale={{ domain: [-30, 10], range: [250, 50] }}
+      observation
+      right
+      precipitationMaximum={5}
+      onTickHeightChange={onTickHeightChange}
+    />
+  );
+  expect(onTickHeightChange).toHaveBeenLastCalledWith(14);
+  fireEvent(view.getByText('8'), 'layout', { nativeEvent: { layout: { height: 20 } } });
+
+  expect(onTickHeightChange).toHaveBeenLastCalledWith(20);
+});
 
 test.each([
   [false, 1], [false, 2], [false, 3],
@@ -65,24 +126,30 @@ test.each([
   expect(measuredStyle.top + 12).toBe(40);
 });
 
-test('aligns precipitation zero with temperature zero and hides negative precipitation ticks', () => {
+test.each([
+  [-5, 20],
+  [-30, 10],
+  [0, 20],
+])('starts the weather precipitation axis at the bottom for domain %s to %s', (minimum, maximum) => {
   const props = {
     chartType: 'weather' as const,
-    domain: { y: [-5, 20] as [number, number] },
-    yScale: { domain: [-5, 20] as [number, number], range: [250, 50] as [number, number] },
+    domain: { y: [minimum, maximum] as [number, number] },
+    yScale: { domain: [minimum, maximum] as [number, number], range: [250, 50] as [number, number] },
     observation: true,
     precipitationMaximum: 5,
   };
   const temperature = render(<ChartYAxis {...props} />);
   const precipitation = render(<ChartYAxis {...props} right secondaryDomain={{ y: [0, 4] }} />);
 
-  const temperatureZero = StyleSheet.flatten(temperature.getByText('0').props.style);
+  const temperatureBottom = StyleSheet.flatten(temperature.getByText(String(minimum)).props.style);
   const precipitationZero = StyleSheet.flatten(precipitation.getByText('0').props.style);
-  expect(precipitationZero.top).toBe(temperatureZero.top);
+  expect(precipitationZero.top).toBe(temperatureBottom.top);
+  expect(precipitationZero.top + precipitationZero.fontSize / 2).toBe(250);
   expect(precipitation.queryByText('-1')).toBeNull();
-  [0, 1, 2, 3, 4].forEach((amount) => {
+  [0, 4].forEach((amount) => {
     const rainStyle = StyleSheet.flatten(precipitation.getByText(String(amount)).props.style);
-    const temperatureStyle = StyleSheet.flatten(temperature.getByText(String(amount * 5)).props.style);
+    const temperatureValue = amount === 0 ? minimum : maximum;
+    const temperatureStyle = StyleSheet.flatten(temperature.getByText(String(temperatureValue)).props.style);
     expect(rainStyle.top).toBe(temperatureStyle.top);
   });
 });

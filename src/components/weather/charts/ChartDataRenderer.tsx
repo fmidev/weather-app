@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useTheme } from '@react-navigation/native';
 import moment from '@utils/moment';
@@ -35,6 +35,7 @@ type Props = {
   chartType: ChartType;
   domain: ChartDomain;
   tickValues: number[];
+  yTickValues?: number[];
   width: number;
   height?: number;
   topPadding?: number;
@@ -109,7 +110,7 @@ const labelWidth = (label: string, font: ReturnType<typeof useFont>) =>
   font?.getGlyphWidths(font.getGlyphIDs(label)).reduce((width, glyph) => width + glyph, 0) ?? 0;
 
 const ChartDataRenderer: React.FC<Props> = ({
-  data, chartType, domain, tickValues, width, locale, clockType,
+  data, chartType, domain, tickValues, yTickValues, width, locale, clockType,
   isDaily, observation, units, precipitationValues, onYScaleChange,
   height = CHART_HEIGHT, topPadding = CHART_TOP_PADDING,
 }) => {
@@ -193,7 +194,16 @@ const ChartDataRenderer: React.FC<Props> = ({
   const precipitationUnit = units?.precipitation.unitAbb ?? Config.get('settings').units.precipitation;
   const yKeys = seriesForType[chartType];
   const yDomain = domain.y ?? [0, 10];
-  const yTicks = getChartYTicks(
+  const fixedViewport = ['wind', 'weather'].includes(chartType);
+  const [roundedDomain, setRoundedDomain] = useState<{
+    requested: [number, number];
+    rounded: [number, number];
+  }>();
+  const chartYDomain = fixedViewport &&
+    roundedDomain?.requested[0] === yDomain[0] && roundedDomain.requested[1] === yDomain[1]
+    ? roundedDomain.rounded
+    : yDomain;
+  const yTicks = yTickValues ?? getChartYTicks(
     domain,
     chartType,
     units?.pressure.unitAbb ?? Config.get('settings').units.pressure,
@@ -216,14 +226,20 @@ const ChartDataRenderer: React.FC<Props> = ({
     <View style={{ width, height }}>
       <CartesianChart
         data={data}
-        onScaleChange={(_, yScale) => onYScaleChange?.(
-          yScale.domain() as [number, number],
-          yScale.range() as [number, number]
-        )}
+        onScaleChange={(_, yScale) => {
+          const scaleDomain = yScale.domain() as [number, number];
+          const rounded: [number, number] = [Math.min(...scaleDomain), Math.max(...scaleDomain)];
+          if (fixedViewport && (rounded[0] !== chartYDomain[0] || rounded[1] !== chartYDomain[1])) {
+            // Victory rounds its input domain after applying the viewport. Reuse those
+            // bounds so that rounding no longer adds space inside the requested viewport.
+            setRoundedDomain({ requested: yDomain, rounded });
+          }
+          onYScaleChange?.(scaleDomain, yScale.range() as [number, number]);
+        }}
         xKey="x"
         yKeys={yKeys}
-        domain={{ x: xDomain, y: yDomain }}
-        viewport={chartType === 'wind' ? { y: yDomain } : undefined}
+        domain={{ x: xDomain, y: chartYDomain }}
+        viewport={fixedViewport ? { y: yDomain } : undefined}
         padding={{ top: topPadding, bottom: 20, ...chartPadding }}
         xAxis={{
           font,
@@ -236,7 +252,7 @@ const ChartDataRenderer: React.FC<Props> = ({
         }}
         yAxis={[{
           yKeys,
-          domain: yDomain,
+          domain: chartYDomain,
           tickValues: yTicks,
           tickCount: yTicks.length,
           lineColor: colors.chartGrid,
@@ -264,7 +280,7 @@ const ChartDataRenderer: React.FC<Props> = ({
         })}>
         {({ points, chartBounds, xScale, yScale }) => {
           const rain = points.precipitation1h;
-          const weatherRainBaseline = yScale(0);
+          const weatherRainBaseline = yScale(yDomain[0]);
           const rainBars = rain?.map((point, index) => {
             if (point.y == null) return null;
             const amount = precipitationValues[index] ?? 0;
@@ -305,16 +321,6 @@ const ChartDataRenderer: React.FC<Props> = ({
                   color={colors.chartGridDay}
                 />
               ))}
-              {(chartType === 'temperature' || chartType === 'weather' || chartType === 'daily') &&
-                yDomain[0] <= 0 && yDomain[1] >= 0 && (
-                  <Rect
-                    x={chartBounds.left}
-                    y={yScale(0)}
-                    width={chartBounds.right - chartBounds.left}
-                    height={1}
-                    color={colors.secondaryBorder}
-                  />
-                )}
               {(chartType === 'weather' || chartType === 'precipitation') && rainBars}
               {(chartType === 'temperature' || chartType === 'weather') && (
                 <>

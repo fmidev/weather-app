@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
     width: '50%',
     height: '100%',
     justifyContent: 'flex-start',
-    alignItems: 'flex-start',
+    alignItems: 'stretch',
   },
 });
 

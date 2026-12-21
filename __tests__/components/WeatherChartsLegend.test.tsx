@@ -81,7 +81,7 @@ jest.mock('@components/common/AppText', () => ({
 
 describe('WeatherCharts Legend', () => {
   it('renders temperature and daily entries from available parameters', () => {
-    const { getByText } = render(
+    const { getByText, queryByText } = render(
       <>
         <ChartLegend chartType="temperature" observation={false} />
         <ChartLegend chartType="daily" observation={false} />
@@ -91,7 +91,7 @@ describe('WeatherCharts Legend', () => {
     expect(getByText(/weather:charts:temperature/i)).toBeTruthy();
     expect(getByText(/weather:charts:feelslike/i)).toBeTruthy();
     expect(getByText(/weather:charts:dewpoint/i)).toBeTruthy();
-    expect(getByText(/weather:charts:zeroline/i)).toBeTruthy();
+    expect(queryByText(/weather:charts:zeroline/i)).toBeNull();
     expect(getByText('weather:charts:rrday')).toBeTruthy();
     expect(getByText('weather:charts:minimumGroundTemperature06')).toBeTruthy();
   });

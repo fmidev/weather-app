@@ -24,6 +24,7 @@ type Props = {
   domain: ChartDomain;
   yScale?: { domain: [number, number]; range: [number, number] };
   secondaryDomain?: ChartDomain;
+  yTickValues?: number[];
   observation: boolean;
   right?: boolean;
   units?: UnitMap;
@@ -31,12 +32,13 @@ type Props = {
   precipitationMaximum: number;
   height?: number;
   onTopPaddingChange?: (padding: number) => void;
+  onTickHeightChange?: (height: number) => void;
 };
 
 const ChartYAxis: React.FC<Props> = ({
   chartType, domain, yScale, secondaryDomain, observation, right,
   units, secondaryParameterMissing, precipitationMaximum,
-  height = CHART_HEIGHT, onTopPaddingChange,
+  height = CHART_HEIGHT, onTopPaddingChange, yTickValues, onTickHeightChange,
 }) => {
   const { colors } = useTheme() as CustomTheme;
   const { t } = useTranslation();
@@ -64,17 +66,21 @@ const ChartYAxis: React.FC<Props> = ({
     ));
   }, [hidden, onTopPaddingChange, tickHeight, titleHeight]);
 
+  useEffect(() => {
+    onTickHeightChange?.(hidden ? 0 : tickHeight ?? tickBaseHeight);
+  }, [hidden, onTickHeightChange, tickBaseHeight, tickHeight]);
+
   if (hidden) return null;
 
   const rawTitle = chartYLabelText(chartType, units, unitTranslate)[right ? 1 : 0] ?? '';
   const title = rawTitle.includes(':') ? t(rawTitle).toLocaleLowerCase() : rawTitle;
   const range = domain.y ?? [0, 10];
-  const ticks = getChartYTicks(
+  const ticks = [...(yTickValues ?? getChartYTicks(
     domain,
     chartType,
     units?.pressure.unitAbb ?? Config.get('settings').units.pressure,
     observation
-  ).filter((tick) => chartType !== 'weather' || !right || tick >= 0).reverse();
+  ))].reverse();
   const format = (value: number) => {
     if (chartType === 'precipitation') {
       return right
@@ -84,7 +90,8 @@ const ChartYAxis: React.FC<Props> = ({
     if (chartType === 'visCloud') return right ? `${Math.round(value * 8)}/8` : value * 60;
     if (chartType === 'weather' && right) {
       const secondary = secondaryDomain?.y ?? [0, 10];
-      return value / range[1] * (secondary[1] - secondary[0]);
+      return secondary[0] + (value - range[0]) / (range[1] - range[0]) *
+        (secondary[1] - secondary[0]);
     }
     if (chartType === 'daily' && right) return value - range[0];
     return value;
@@ -96,7 +103,8 @@ const ChartYAxis: React.FC<Props> = ({
         onLayout={({ nativeEvent }) => setTitleHeight(
           PixelRatio.roundToNearestPixel(nativeEvent.layout.height)
         )}
-        style={[styles.title, right ? styles.rightTick : styles.leftTick, {
+        style={[styles.title, right ? styles.rightTick : styles.leftTick,
+          chartType === 'visCloud' && right && styles.cloudTitle, {
           color: colors.hourListText, fontSize: TITLE_FONT_SIZE,
         }]}>
         {title}
@@ -136,6 +144,7 @@ const ChartYAxis: React.FC<Props> = ({
 const styles = StyleSheet.create({
   axis: { width: 45 },
   title: { fontFamily: REGULAR_FONT, top: 0, width: '100%', position: 'absolute' },
+  cloudTitle: { left: -20, width: 65 },
   tick: { fontFamily: REGULAR_FONT, position: 'absolute', left: 0, right: 0 },
   leftTick: { textAlign: 'right' },
   rightTick: { textAlign: 'left' },
