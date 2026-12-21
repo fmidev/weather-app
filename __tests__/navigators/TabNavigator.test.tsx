@@ -1,5 +1,5 @@
 import React from 'react';
-import { Appearance, AppState } from 'react-native';
+import { Appearance, AppState, Platform } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 
 import TabNavigatorComponent from '../../src/navigators/TabNavigator';
@@ -24,12 +24,18 @@ const mockMapStackProps = jest.fn();
 const mockWeatherStackProps = jest.fn();
 const mockSetNavigationTab = jest.fn();
 const mockTabScreens = jest.fn();
+const mockTabNavigatorProps = jest.fn();
 const mockTrackMatomoEvent = jest.fn();
 const mockSetNavigationBarTheme = jest.fn();
 const mockWarningsTabIcon = jest.fn();
 const mockWarningsStack = jest.fn();
 let mockTranslationReady = true;
 let mockVerticalBarLayout = false;
+let mockBottomInset = 0;
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: mockBottomInset, left: 0 }),
+}));
 
 jest.mock('@utils/hooks', () => ({
   ...jest.requireActual('@utils/hooks'),
@@ -136,12 +142,15 @@ jest.mock('@react-navigation/bottom-tabs', () => ({
   createBottomTabNavigator: () => {
     const { Pressable, Text, View } = require('react-native');
     return {
-      Navigator: ({ children, initialRouteName }: any) => (
-        <View testID="tab-navigator">
-          <Text>{`initial:${initialRouteName}`}</Text>
-          {children}
-        </View>
-      ),
+      Navigator: (props: any) => {
+        mockTabNavigatorProps(props);
+        return (
+          <View testID="tab-navigator">
+            <Text>{`initial:${props.initialRouteName}`}</Text>
+            {props.children}
+          </View>
+        );
+      },
       Screen: (props: any) => {
         mockTabScreens(props);
         const icon = props.options?.tabBarIcon?.({
@@ -359,6 +368,8 @@ jest.mock('../../src/navigators/WarningsTabIcon', () => ({
 describe('TabNavigator', () => {
   beforeEach(() => {
     mockVerticalBarLayout = false;
+    mockBottomInset = 0;
+    mockTabNavigatorProps.mockClear();
     mockConfigGet.mockReset();
     mockFetchAnnouncements.mockClear();
     mockGetGeolocation.mockClear();
@@ -396,11 +407,46 @@ describe('TabNavigator', () => {
     jest.restoreAllMocks();
   });
 
+  it.each([
+    { os: 'android', version: 34, isRunningOnMac: false, height: 118, updatedHeight: 86 },
+    { os: 'android', version: 35, isRunningOnMac: false, height: undefined, updatedHeight: undefined },
+    { os: 'ios', version: 26, isRunningOnMac: false, height: undefined, updatedHeight: undefined },
+    { os: 'ios', version: 26, isRunningOnMac: true, height: 70, updatedHeight: 70 },
+  ] as const)(
+    'reserves bottom safe area space on $os $version with Mac=$isRunningOnMac',
+    ({ os, version, isRunningOnMac, height, updatedHeight }) => {
+      jest.replaceProperty(Platform, 'OS', os);
+      jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version);
+      mockBottomInset = 48;
+      const navigator = (
+        <MacContentSizeProvider isRunningOnMac={isRunningOnMac} isPlatformDetectionComplete>
+          <TabNavigator
+            initialTab="Weather"
+            theme="light"
+            didLaunchApp
+            termsOfUseAccepted
+            setCurrentLocation={mockSetCurrentLocation}
+            setNavigationTab={mockSetNavigationTab}
+            fetchAnnouncements={mockFetchAnnouncements}
+          />
+        </MacContentSizeProvider>
+      );
+      const view = render(navigator);
+      const tabBarHeight = () =>
+        mockTabNavigatorProps.mock.calls.at(-1)![0].screenOptions.tabBarStyle.height;
+      expect(tabBarHeight()).toBe(height);
+
+      mockBottomInset = 16;
+      view.rerender(React.cloneElement(navigator));
+      expect(tabBarHeight()).toBe(updatedHeight);
+    }
+  );
+
   it.each([null, undefined])(
     'handles an initial app state of %s before backgrounding',
     (initialState) => {
       AppState.currentState = initialState;
-      const listenerSpy = jest.spyOn(AppState, 'addEventListener');
+      const listenerSpy = jest.spyOn(AppState, 'addEventListener').mockClear();
       render(
         <TabNavigator
           initialTab="Weather"
