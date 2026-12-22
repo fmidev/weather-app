@@ -8,3 +8,9 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# Nitro Geolocation registers Kotlin classes and accesses their members through JNI.
+-keep class com.margelo.nitro.nitrogeolocation.** { *; }
+
+# react-native-config reads the app's BuildConfig fields through reflection.
+-keep class fi.fmi.mobileweather.BuildConfig { *; }
