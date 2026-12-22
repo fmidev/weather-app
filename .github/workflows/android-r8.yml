@@ -79,6 +79,7 @@ jobs:
         run: |
           cp defaultConfig_unit_tests.ts defaultConfig.ts
           cp widgetConfig.json.example widgetConfig.json
+          printf 'GOOGLE_MAPS_API_KEY=ci-placeholder\n' > .env
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
