@@ -15,6 +15,7 @@ module.exports = {
           "@store": "./src/store",
           "@utils": "./src/utils",
           "@config": "./src/config",
+          "@defaultConfig": "./defaultConfig",
           "@i18n": "./i18n",
           "moti/skeleton": "moti/skeleton/react-native-linear-gradient"
         }
