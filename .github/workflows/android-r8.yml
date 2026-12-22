@@ -46,7 +46,7 @@ concurrency:
 
 jobs:
   test:
-    name: Minified release and JNI checks
+    name: Minified release and R8 checks
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -79,6 +79,8 @@ jobs:
         run: |
           cp defaultConfig_unit_tests.ts defaultConfig.ts
           cp widgetConfig.json.example widgetConfig.json
+          printf 'GOOGLE_MAPS_API_KEY=ci-placeholder\n' > .env
+          printf '%s\n' UNIT_TEMPERATURE=1 UNIT_PRECIPITATION=1 UNIT_WIND=1 UNIT_PRESSURE=1 >> .env
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
@@ -87,7 +89,7 @@ jobs:
         working-directory: android
         run: ./gradlew :app:assembleRelease -PenableProguardInReleaseBuilds=true -PreactNativeArchitectures=arm64-v8a --console=plain
 
-      - name: Verify JNI classes
+      - name: Verify JNI classes and reflected BuildConfig fields
         run: yarn test:android:r8
 
       - name: Upload R8 reports

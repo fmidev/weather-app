@@ -42,3 +42,60 @@ export const verifyJniClasses = (
     return [];
   });
 };
+
+export const verifyBuildConfig = (
+  source: string,
+  mapping: string,
+  usage: string,
+  seeds: string
+): string[] => {
+  const packageName = /^\s*package\s+([\w.]+);/m.exec(source)?.[1];
+  const fields = Array.from(
+    source.matchAll(/^\s*public static final \S+ ([\w$]+)\s*=/gm),
+    ([, field]) => field
+  );
+  if (!packageName || fields.length === 0) {
+    throw new Error('No generated BuildConfig package or fields found');
+  }
+
+  const className = `${packageName}.BuildConfig`;
+  const errors = verifyJniClasses([className], mapping, usage, seeds);
+  if (errors.length) return errors;
+
+  const mappedFields = new Map<string, string>();
+  let inBuildConfig = false;
+  for (const line of mapping.split(/\r?\n/)) {
+    const classMapping = /^(\S+) -> (\S+):$/.exec(line);
+    if (classMapping) inBuildConfig = classMapping[1] === className;
+    if (!inBuildConfig) continue;
+
+    const field = /^\s+\S+ ([\w$]+) -> ([\w$]+)$/.exec(line);
+    if (field) mappedFields.set(field[1], field[2]);
+  }
+
+  const keptFields = new Set<string>();
+  for (const line of seeds.split(/\r?\n/)) {
+    if (!line.startsWith(`${className}: `)) continue;
+    const field = /: \S+ ([\w$]+)$/.exec(line);
+    if (field) keptFields.add(field[1]);
+  }
+
+  const removedFields = new Set<string>();
+  inBuildConfig = false;
+  for (const line of usage.split(/\r?\n/)) {
+    if (/^\S/.test(line)) inBuildConfig = line === `${className}:`;
+    if (!inBuildConfig) continue;
+    const field = /^\s+.*\s([\w$]+)$/.exec(line);
+    if (field) removedFields.add(field[1]);
+  }
+
+  return fields.flatMap((field) => {
+    const name = `${className}.${field}`;
+    const target = mappedFields.get(field);
+    if (removedFields.has(field)) return [`${name}: removed by R8`];
+    // R8 can omit unchanged fields from the mapping, even when they are kept.
+    if (target && target !== field) return [`${name}: renamed to ${target}`];
+    if (!keptFields.has(field)) return [`${name}: missing from seeds.txt (no field keep rule)`];
+    return [];
+  });
+};

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectJniClasses, verifyJniClasses } from './r8Checks.ts';
+import { collectJniClasses, verifyBuildConfig, verifyJniClasses } from './r8Checks.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const mappingDir = resolve(root, 'android/app/build/outputs/mapping/release');
@@ -46,6 +46,20 @@ for (const [library, classes] of libraries) {
   } else {
     console.log(`${library}: all ${classes.size} JNI classes kept with original names`);
   }
+}
+
+const configDir = join(root, 'android/app/build/generated/source/buildConfig/release');
+const configFiles = readdirSync(configDir, { recursive: true })
+  .filter((file) => basename(file) === 'BuildConfig.java');
+if (configFiles.length !== 1) throw new Error('Expected exactly one generated app BuildConfig.java');
+const configErrors = verifyBuildConfig(
+  readFileSync(join(configDir, configFiles[0]), 'utf8'), mapping, usage, seeds
+);
+if (configErrors.length) {
+  configErrors.forEach((error) => console.error(`  ${error}`));
+  failures += configErrors.length;
+} else {
+  console.log('react-native-config: BuildConfig and all generated fields kept with original names');
 }
 
 if (failures) process.exitCode = 1;
