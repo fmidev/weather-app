@@ -179,6 +179,25 @@ Table of abbreviations and their corresponding units.
 | 'mmHg'       | millimeter of mercury |
 | 'mbar'       | millibar              |
 
+## Android R8 checks
+
+The Android R8 workflow builds a minified release using public test configuration
+and debug signing when dependencies or Android build files change in pull requests
+and pushes to `main`. To run the checks locally
+with the normal Android build configuration, run these commands from the repository root:
+
+```sh
+(cd android && ./gradlew :app:assembleRelease -PenableProguardInReleaseBuilds=true -PreactNativeArchitectures=arm64-v8a)
+yarn test:android:r8
+```
+
+The script discovers JNI class descriptors in installed Nitrogen-generated Android
+sources and checks the fresh release `mapping.txt`, `usage.txt` and `seeds.txt`
+reports for missing or renamed classes and missing class keep rules. The CI job
+also uploads these reports and the effective `configuration.txt` for diagnosis.
+The checks cover generated JNI class names; runtime tests are still needed for
+JNI members, reflection, JSON deserialization and other indirect access.
+
 ## Detox e2e tests ###
 
 Test are located in `e2e-directory`. To run tests use commands

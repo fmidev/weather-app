@@ -1,0 +1,104 @@
+name: Android R8
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - 'package.json'
+      - 'yarn.lock'
+      - 'android/**'
+      - 'src/assets'
+      - '.gitmodules'
+      - 'patches/**'
+      - 'babel.config.js'
+      - 'metro.config.js'
+      - 'react-native.config.js'
+      - 'defaultConfig_unit_tests.ts'
+      - 'widgetConfig.json.example'
+      - 'scripts/check-r8.mjs'
+      - 'scripts/r8Checks.ts'
+      - '.github/workflows/android-r8.yml'
+  pull_request:
+    branches: ["main"]
+    paths:
+      - 'package.json'
+      - 'yarn.lock'
+      - 'android/**'
+      - 'src/assets'
+      - '.gitmodules'
+      - 'patches/**'
+      - 'babel.config.js'
+      - 'metro.config.js'
+      - 'react-native.config.js'
+      - 'defaultConfig_unit_tests.ts'
+      - 'widgetConfig.json.example'
+      - 'scripts/check-r8.mjs'
+      - 'scripts/r8Checks.ts'
+      - '.github/workflows/android-r8.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Minified release and JNI checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Use the repository's debug key for a test-only release build.
+      KEYSTORE: app/debug.keystore
+      SIGNING_STORE_PASSWORD: android
+      SIGNING_KEY_ALIAS: androiddebugkey
+      SIGNING_KEY_PASSWORD: android
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.14.1
+          cache: yarn
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Prepare public test configuration
+        run: |
+          cp defaultConfig_unit_tests.ts defaultConfig.ts
+          cp widgetConfig.json.example widgetConfig.json
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Build minified Android release
+        working-directory: android
+        run: ./gradlew :app:assembleRelease -PenableProguardInReleaseBuilds=true -PreactNativeArchitectures=arm64-v8a --console=plain
+
+      - name: Verify JNI classes
+        run: yarn test:android:r8
+
+      - name: Upload R8 reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-r8-reports
+          path: |
+            android/app/build/outputs/mapping/release/mapping.txt
+            android/app/build/outputs/mapping/release/usage.txt
+            android/app/build/outputs/mapping/release/seeds.txt
+            android/app/build/outputs/mapping/release/configuration.txt
+          if-no-files-found: ignore
+          retention-days: 14

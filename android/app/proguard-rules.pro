@@ -8,3 +8,6 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# Nitro Geolocation registers Kotlin classes and accesses their members through JNI.
+-keep class com.margelo.nitro.nitrogeolocation.** { *; }
