@@ -433,7 +433,7 @@ export const getWMSLayerUrlsAndBounds = async (
             : '{minX},{minY},{maxX},{maxY}',
         width: library === 'maplibre' ? '512' : '{width}',
         height: library === 'maplibre' ? '512' : '{height}',
-        format: `image/${layer.tileFormat ?? 'png'}`,
+        format: `image/${layer.tileFormat ?? 'webp'}`,
         srs: 'EPSG:3857',
         crs: 'EPSG:3857',
         ...customParameters,

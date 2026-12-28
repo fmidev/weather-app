@@ -148,7 +148,7 @@ export interface MapLayer {
   times: Times;
   /** Tile size in pixels, shared across platforms or selected per platform. */
   tileSize?: number | PlatformSpecificNumber;
-  /** WMS image format suffix, such as 'png' or 'webp'. Defaults to 'png'. */
+  /** WMS image format suffix, such as 'png' or 'webp'. Defaults to 'webp'. */
   tileFormat?: string;
 }
 

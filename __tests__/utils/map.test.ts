@@ -87,6 +87,7 @@ describe('map helper functions', () => {
     expect(parsedOverlay?.forecast?.end).toBe('2026-03-13T00:00:00Z');
     const forecastLayer = parsedOverlay?.forecast as any;
     expect(forecastLayer?.styles).toBe('Mobile_dark');
+    expect(forecastLayer?.url).toContain('format=image/webp');
     expect(forecastLayer?.url).toContain(
       'layers=weatherapp:scandinavia:precipitationForecast'
     );
@@ -115,6 +116,7 @@ describe('map helper functions', () => {
     const overlay = {
       id: 42,
       type: 'WMS',
+      tileFormat: 'png',
       times: { timeStep: 60, forecast: 8 },
       sources: [
         {
@@ -130,8 +132,11 @@ describe('map helper functions', () => {
       ],
     } as any;
 
-    await getWMSLayerUrlsAndBounds(sources, overlay, 'maplibre');
+    const result = await getWMSLayerUrlsAndBounds(sources, overlay, 'maplibre');
 
+    expect(result?.get(42)?.forecast).toMatchObject({
+      url: expect.stringContaining('format=image/png'),
+    });
     expect(axiosClient).toHaveBeenCalledTimes(2);
     const requests = (axiosClient as jest.Mock).mock.calls.map(
       ([options]) => options
