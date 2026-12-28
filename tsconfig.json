@@ -29,5 +29,5 @@
       "@i18n": ["./i18n"]
     }
   },
-  "exclude": ["node_modules", "e2e", "**/Pods"]
+  "exclude": ["node_modules", "**/Pods"]
 }

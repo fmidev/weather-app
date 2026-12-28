@@ -7,5 +7,4 @@ export type TabParamList = {
 
 export type LaunchArgs = {
   config?: string;
-  e2e?: boolean;
 };

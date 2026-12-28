@@ -26,10 +26,6 @@ buildscript {
 allprojects {
     repositories {
         google()
-        maven {
-            // All of Detox' artifacts are provided via the npm module
-            url "$rootDir/../node_modules/detox/Detox-android"
-        }
     }
 }
 

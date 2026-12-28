@@ -17,7 +17,6 @@ module.exports = [
       'metro.config.js',
       'jest.config.js',
       'eslint.config.js',
-      'e2e/**',
     ],
   },
   // Keep React Native's JavaScript parser while omitting Flow-only lint support.

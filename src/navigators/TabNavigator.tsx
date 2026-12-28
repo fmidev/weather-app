@@ -35,7 +35,6 @@ import BottomSheet, {
 } from '@components/common/BottomSheet';
 
 import { useTranslation } from 'react-i18next';
-import { LaunchArguments } from 'react-native-launch-arguments';
 
 import MapStackScreen from './stacks/MapStackScreen';
 import WeatherStackScreen from './stacks/WeatherStackScreen';
@@ -82,7 +81,7 @@ import ErrorComponent from '@components/common/ErrorComponent';
 
 import { Config } from '@config';
 import { lightTheme, darkTheme } from '../assets/themes';
-import { TabParamList, LaunchArgs } from './types';
+import { TabParamList } from './types';
 import WarningsTabIcon from './WarningsTabIcon';
 import { sendMatomoEvents, trackMatomoEvent } from '@utils/matomo';
 import { setNavigationBarTheme } from '@utils/navigationBar';
@@ -153,8 +152,6 @@ const Navigator: React.FC<Props> = ({
   const [useDarkTheme, setUseDarkTheme] = useState<boolean>(isDark(theme));
   const [didChangeLanguage, setDidChangeLanguage] = useState<boolean>(false);
   const [warningsSeverity, setWarningsSeverity] = useState<number>(0);
-
-  const launchArgs = LaunchArguments.value<LaunchArgs>();
 
   const handleState = React.useCallback(() => {
     const r = navigationRef.getCurrentRoute();
@@ -573,11 +570,7 @@ const Navigator: React.FC<Props> = ({
     return null;
   }
 
-  if (
-    (!didLaunchApp || !termsOfUseAccepted) &&
-    onboardingWizardEnabled &&
-    launchArgs?.e2e !== true
-  ) {
+  if ((!didLaunchApp || !termsOfUseAccepted) && onboardingWizardEnabled) {
     return (
       <NavigationContainer theme={useDarkTheme ? darkTheme : lightTheme}>
         <SetupStackScreen

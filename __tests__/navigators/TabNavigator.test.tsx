@@ -14,7 +14,6 @@ const mockGetGeolocation = jest.fn();
 const mockStore = { getState: jest.fn() };
 const mockI18nOn = jest.fn();
 const mockI18nOff = jest.fn();
-const mockLaunchArgumentsValue = jest.fn();
 const mockNavigationDispatch = jest.fn();
 const mockRBSheetClose = jest.fn();
 const mockRBSheetOpen = jest.fn();
@@ -84,12 +83,6 @@ jest.mock('@store/navigation/actions', () => ({
 jest.mock('@config', () => ({
   Config: {
     get: (...args: any[]) => mockConfigGet(...args),
-  },
-}));
-
-jest.mock('react-native-launch-arguments', () => ({
-  LaunchArguments: {
-    value: (...args: any[]) => mockLaunchArgumentsValue(...args),
   },
 }));
 
@@ -365,7 +358,6 @@ describe('TabNavigator', () => {
     mockStore.getState.mockReturnValue({ location: { current: undefined } });
     mockI18nOn.mockClear();
     mockI18nOff.mockClear();
-    mockLaunchArgumentsValue.mockReset();
     mockNavigationDispatch.mockClear();
     mockRBSheetClose.mockClear();
     mockRBSheetOpen.mockClear();
@@ -382,7 +374,6 @@ describe('TabNavigator', () => {
     jest.mocked(sendMatomoEvents).mockClear();
     mockTranslationReady = true;
 
-    mockLaunchArgumentsValue.mockReturnValue({});
     mockConfigGet.mockImplementation((key: string) => {
       if (key === 'warnings') return { enabled: true };
       if (key === 'onboardingWizard') return { enabled: true };
