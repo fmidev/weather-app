@@ -199,9 +199,9 @@ const configureStyleOverlay = () => {
     overlayMap: { url: 'https://maps.example/', lightStyle: 'overlay_light_{lang}.json', darkStyle: 'overlay_dark_{lang}.json' },
   } : originalConfig(key)));
 };
-const renderStyleMap = () => {
+const renderStyleMap = (displayLocation = false) => {
   const store = createStore({ mock: {
-    currentLocation: { lat: 60.17, lon: 24.94 }, displayLocation: false,
+    currentLocation: { lat: 60.17, lon: 24.94 }, displayLocation,
     overlay: { type: 'WMS', step: 60 }, activeOverlay: undefined,
     timezone: 'Europe/Helsinki', sessionId: 123,
   } });
@@ -268,16 +268,45 @@ describe('MlMapView', () => {
     const screen = render(element());
     const getMarker = () => screen.UNSAFE_getByType(Icon);
 
+    act(() => lastMapProps.onDidFinishLoadingStyle());
     expect(getMarker().props.name).toBe('map-marker');
     expect(getMarker().props.color).toBeUndefined();
 
     mockAppearance.dark = true;
     screen.rerender(element());
+    act(() => lastMapProps.onDidFinishLoadingStyle());
     expect(getMarker().props.color).toBe(GRAY_8);
 
     mockAppearance.dark = false;
     screen.rerender(element());
+    act(() => lastMapProps.onDidFinishLoadingStyle());
     expect(getMarker().props.color).toBeUndefined();
+  });
+
+  it('adds the location marker only after the combined style loads and recreates it on style changes', async () => {
+    configureStyleOverlay();
+    const screen = renderStyleMap(true);
+    const getMarker = () => screen.queryByTestId('view-annotation');
+
+    expect(getMarker()).toBeNull();
+    act(() => lastMapProps.onDidFinishLoadingStyle());
+    expect(getMarker()).toBeNull();
+
+    await act(async () => {});
+    await waitFor(() => expect(lastMapProps.mapStyle.layers).toBeDefined());
+    expect(getMarker()).toBeNull();
+    act(() => lastMapProps.onDidFinishLoadingStyle());
+    expect(getMarker()).toBeTruthy();
+
+    const initialStyle = lastMapProps.mapStyle;
+    mockAppearance.language = 'fi';
+    screen.refresh();
+    expect(getMarker()).toBeNull();
+    await act(async () => {});
+    await waitFor(() => expect(lastMapProps.mapStyle).not.toBe(initialStyle));
+    expect(getMarker()).toBeNull();
+    act(() => lastMapProps.onDidFinishLoadingStyle());
+    expect(getMarker()).toBeTruthy();
   });
 
   it('dispatches overlay update and renders WMS overlay after style is ready', async () => {
