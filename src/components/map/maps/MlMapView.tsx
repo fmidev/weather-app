@@ -407,7 +407,8 @@ const MlMapView: React.FC<MapViewProps> = ({
             zoom={zoomLevel}
           />
         )}
-        {displayLocation && currentLocation && (
+        {/* Android stores the annotation bitmap in the active map style. */}
+        {styleReady && displayLocation && currentLocation && (
           <ViewAnnotation
             id="location-marker"
             lngLat={[initialRegion.longitude, initialRegion.latitude]}
